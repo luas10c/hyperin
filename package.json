@@ -83,6 +83,7 @@
     "globals": "^17.11.0",
     "husky": "^9.1.7",
     "jest": "^30.4.2",
+    "neostaged": "^0.3.2",
     "supertest": "^7.2.2",
     "tsc-alias": "^1.9.2",
     "typescript": "^6.0.3",
