@@ -85,6 +85,15 @@ export interface JsonOptions extends BodyParserOptions {
    * Reviver passed to `JSON.parse`.
    */
   reviver?: (key: string, value: unknown) => unknown
+
+  /**
+   * Recursively rebuild the parsed JSON value, dropping unsafe keys
+   * (`__proto__`, `constructor`, `prototype`) and converting plain objects
+   * to null-prototype records. This runs against every parsed body, so it
+   * costs a significant fraction of parse time on large payloads.
+   * @default false
+   */
+  sanitize?: boolean
 }
 
 const JSON_DEFAULT_LIMIT = '100kb'
@@ -328,6 +337,7 @@ function resolveLimit(
 export function json(options: JsonOptions = {}): Middleware {
   const inflate = options.inflate ?? true
   const strict = options.strict ?? true
+  const sanitize = options.sanitize ?? false
   const defaultCharset = options.defaultCharset ?? 'utf-8'
   const reviver = options.reviver
   const verify = options.verify
@@ -407,7 +417,8 @@ export function json(options: JsonOptions = {}): Middleware {
 
     // 8. Parseia
     try {
-      request.body = sanitizeJsonValue(JSON.parse(text, reviver)) as RequestBody
+      const parsed: unknown = JSON.parse(text, reviver)
+      request.body = (sanitize ? sanitizeJsonValue(parsed) : parsed) as RequestBody
     } catch {
       return void response
         .status(400)

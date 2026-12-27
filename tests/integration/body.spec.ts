@@ -198,7 +198,7 @@ describe('body parsers', () => {
 
   it('json strips prototype pollution keys recursively', async () => {
     const app = hyperin()
-    app.use(json())
+    app.use(json({ sanitize: true }))
     app.post('/json', ({ request }) => request.body as JsonObject)
 
     const response: Response = await request(app)
@@ -615,7 +615,7 @@ describe('body parsers', () => {
 
   it('json sanitizes __proto__ inside array elements', async () => {
     const app = hyperin()
-    app.use(json())
+    app.use(json({ sanitize: true }))
     app.post('/arr', ({ request }) => request.body as JsonObject)
 
     const response: Response = await request(app)
@@ -864,7 +864,7 @@ describe('body parsers', () => {
 
   it('json sanitizeJsonValue skips unsafe property keys', async () => {
     const app = hyperin()
-    app.use(json())
+    app.use(json({ sanitize: true }))
     app.post('/unsafe', ({ request }) => request.body)
 
     const response: Response = await request(app)
