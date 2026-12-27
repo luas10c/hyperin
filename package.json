@@ -46,11 +46,6 @@
       "import": "./dist/websockets/index.js",
       "default": "./dist/websockets/index.js"
     },
-    "./fumadocs": {
-      "types": "./dist/fumadocs/index.d.ts",
-      "import": "./dist/fumadocs/index.js",
-      "default": "./dist/fumadocs/index.js"
-    },
     "./types": {
       "types": "./dist/types.d.ts"
     }
