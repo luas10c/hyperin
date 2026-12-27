@@ -23,7 +23,6 @@ import type { RouteParams } from './types'
 import {
   createTrustProxyResolver,
   parseForwardedHeader,
-  normalizeIp,
   type CompiledTrustProxy,
   type TrustProxySetting
 } from './utils/trust-proxy'
@@ -1235,12 +1234,11 @@ class Hyperin {
       : attachResponseMethods(rawResponse)
 
     // Expose app-level proxy trust settings to the request instance.
-    request.locals.trustProxy = this.#trustProxyEnabled
-    if (this.#trustProxyEnabled === false) {
-      request.locals.trustedClientIp
-        = normalizeIp(request.socket?.remoteAddress) ?? ''
-      request.locals.trustedForwardedProtocol = undefined
-    } else {
+    // With trust proxy disabled (the default), skip touching `locals`
+    // entirely: `request.ipAddress` falls back to the socket address, and
+    // allocating a locals bag per request would be pure overhead.
+    if (this.#trustProxyEnabled !== false) {
+      request.locals.trustProxy = this.#trustProxyEnabled
       const trustedForwardedHeadersResult
         = this.#trustProxyResolver.shouldTrustForwardedHeaders(
           request.socket?.remoteAddress
@@ -1292,10 +1290,74 @@ class Hyperin {
         .json({ statusCode: 404, message: 'Not Found' })
     }
 
-    request.params
-      = match.params === EMPTY_PARAMS ? ({} as Request['params']) : match.params
+    // Static routes share EMPTY_PARAMS; assigning it would allocate a fresh
+    // `{}` per request. Skip the assignment and let the `params` getter
+    // create one lazily on first access instead.
+    if (match.params !== EMPTY_PARAMS) {
+      request.params = match.params
+    }
 
     const { handlers, middlewares } = match
+
+    // Fast path: single handler, no snapshot middlewares (precomputed on
+    // the match at registration). Skips the AsyncLocalStorage wrapper,
+    // per-handler `next` closures and promise chaining. Error behavior is
+    // preserved; when error middlewares exist we fall through to the
+    // generic pipeline. Note: `shutdown()` called from inside a fast-path
+    // handler is not drain-exempt (no ALS store), unlike the generic path.
+    if (
+      match.fastHandler !== null
+      && this.#router.errorMiddlewares.length === 0
+    ) {
+      const fastHandler: Handler = match.fastHandler
+      let errorPromise: Promise<void> | null = null
+      const fastContext = {
+        request,
+        response,
+        next: (error?: Error): Promise<void> => {
+          if (error) {
+            errorPromise ??= this.#runErrorMiddlewares(
+              error,
+              request,
+              response
+            )
+            return errorPromise
+          }
+          return Promise.resolve()
+        },
+        io: this.#websocketsHub ?? undefined
+      }
+
+      let result: unknown
+      try {
+        result = fastHandler(fastContext)
+      } catch (err) {
+        if (errorPromise === null) {
+          await this.#runErrorMiddlewares(err as Error, request, response)
+        } else {
+          await errorPromise
+        }
+        return
+      }
+
+      if (isPromiseLike(result)) {
+        await Promise.resolve(result).then(
+          (value) => {
+            if (errorPromise === null) {
+              this.#writeHandlerResult(response, value)
+            }
+            return errorPromise ?? undefined
+          },
+          (err) => errorPromise
+            ?? this.#runErrorMiddlewares(err as Error, request, response)
+        )
+      } else if (errorPromise === null) {
+        this.#writeHandlerResult(response, result)
+      } else {
+        await errorPromise
+      }
+      return
+    }
     // It iterates through global middlewares followed by route handlers without creating a new array.
     const mLen = middlewares.length
     const hLen = handlers.length

@@ -36,6 +36,9 @@ interface TrieNode {
 interface RouteRecord {
   handlers: Handler[]
   middlewares: Handler[]
+  /** Precomputed at registration: the single handler when the route has no
+   * snapshot middlewares and exactly one handler, otherwise null. */
+  fastHandler: Handler | null
 }
 
 function createNode(): TrieNode {
@@ -63,22 +66,14 @@ export interface MatchResult {
   middlewares: Handler[]
   params: Record<string, string>
   matched: boolean
+  fastHandler: Handler | null
 }
 
 export const EMPTY_PARAMS: Record<string, string> = {}
 
 interface DynamicMatch {
   node: TrieNode
-  paramHead: DynamicParam | null
-  paramCount: number
-}
-
-type DynamicTraversalState = DynamicMatch & { index: number }
-
-interface DynamicParam {
-  name: string
-  value: string
-  previous: DynamicParam | null
+  params: Record<string, string>
 }
 
 function forEachPathSegment(
@@ -212,7 +207,11 @@ export class RadixRouter {
         handlers,
         middlewares: middlewaresSnapshot,
         params: EMPTY_PARAMS,
-        matched: true
+        matched: true,
+        fastHandler:
+          middlewaresSnapshot.length === 0 && handlers.length === 1
+            ? handlers[0]!
+            : null
       })
       return
     }
@@ -249,7 +248,11 @@ export class RadixRouter {
     node.isEnd = true
     node.handlers.set(method, {
       handlers,
-      middlewares: middlewaresSnapshot
+      middlewares: middlewaresSnapshot,
+      fastHandler:
+        middlewaresSnapshot.length === 0 && handlers.length === 1
+          ? handlers[0]!
+          : null
     })
   }
 
@@ -277,7 +280,8 @@ export class RadixRouter {
           handlers: [],
           middlewares: this.middlewares,
           params: {},
-          matched: false
+          matched: false,
+          fastHandler: null
         }
       }
 
@@ -294,11 +298,9 @@ export class RadixRouter {
       return {
         handlers: routeRecord.handlers,
         middlewares: routeRecord.middlewares,
-        params: this.#buildParams(
-          dynamicMatch.paramHead,
-          dynamicMatch.paramCount
-        ),
-        matched: true
+        params: dynamicMatch.params,
+        matched: true,
+        fastHandler: routeRecord.fastHandler
       }
     }
 
@@ -307,7 +309,8 @@ export class RadixRouter {
         handlers: [],
         middlewares: this.middlewares,
         params: {},
-        matched: false
+        matched: false,
+        fastHandler: null
       }
     }
 
@@ -327,36 +330,56 @@ export class RadixRouter {
   }
 
   #traverse(method: string, path: string): DynamicMatch | null {
-    const stack: DynamicTraversalState[] = []
-    let state: DynamicTraversalState = {
-      node: this.root,
-      index: 0,
-      paramHead: null,
-      paramCount: 0
+    // Recursive descent with a single mutable params record: exact child
+    // first, then param, then wildcard, backtracking into the next branch
+    // on failure and restoring any overwritten param value. This allocates
+    // no per-segment state objects, stack entries or param link nodes --
+    // only the params record itself (created on the first param branch).
+    // Depth is bounded by the segment count of the URL.
+    let params: Record<string, string> | null = null
+
+    const restoreParam = (
+      name: string,
+      hadPrevious: boolean,
+      previous: string | undefined
+    ): void => {
+      if (params === null) return
+      if (hadPrevious) {
+        params[name] = previous!
+      } else {
+        delete params[name]
+      }
     }
 
-    while (true) {
-      const { node, index, paramCount } = state
+    const visit = (node: TrieNode, index: number): TrieNode | null => {
       let start = index
       while (start < path.length && path.charCodeAt(start) === 47) start++
 
       if (start >= path.length) {
-        if (this.#getNodeRoute(node, method)) {
-          return state
-        }
-
-        const fallback = stack.pop()
-        // istanbul ignore if -- defensive: traversal stack is never empty here
-        if (!fallback) return null
-        state = fallback
-        continue
+        return this.#getNodeRoute(node, method) ? node : null
       }
 
       let end = start + 1
       while (end < path.length && path.charCodeAt(end) !== 47) end++
 
-      const nextIndex = end
       const segment = path.slice(start, end)
+
+      const exactChild = node.children.get(segment)
+      if (exactChild) {
+        const hit = visit(exactChild, end)
+        if (hit) return hit
+      }
+
+      if (node.paramChild) {
+        params ??= {}
+        const name = node.paramChild.paramName!
+        const hadPrevious = Object.prototype.hasOwnProperty.call(params, name)
+        const previous = params[name]
+        params[name] = segment
+        const hit = visit(node.paramChild, end)
+        if (hit) return hit
+        restoreParam(name, hadPrevious, previous)
+      }
 
       if (node.wildcardChild) {
         let wildcardEnd = path.length
@@ -365,69 +388,19 @@ export class RadixRouter {
           wildcardEnd--
         }
 
-        stack.push({
-          node: node.wildcardChild,
-          index: path.length,
-          paramHead: {
-            name: '*',
-            value: path.slice(start, wildcardEnd),
-            previous: state.paramHead
-          },
-          paramCount: paramCount + 1
-        })
+        params ??= {}
+        const hadPrevious = Object.prototype.hasOwnProperty.call(params, '*')
+        const previous = params['*']
+        params['*'] = path.slice(start, wildcardEnd)
+        const hit = visit(node.wildcardChild, path.length)
+        if (hit) return hit
+        restoreParam('*', hadPrevious, previous)
       }
 
-      if (node.paramChild) {
-        stack.push({
-          node: node.paramChild,
-          index: nextIndex,
-          paramHead: {
-            name: node.paramChild.paramName!,
-            value: segment,
-            previous: state.paramHead
-          },
-          paramCount: paramCount + 1
-        })
-      }
-
-      const exactChild = node.children.get(segment)
-      if (exactChild) {
-        state = {
-          node: exactChild,
-          index: nextIndex,
-          paramHead: state.paramHead,
-          paramCount
-        }
-        continue
-      }
-
-      const fallback = stack.pop()
-      if (!fallback) return null
-      state = fallback
-    }
-  }
-
-  #buildParams(
-    paramHead: DynamicParam | null,
-    count: number
-  ): Record<string, string> {
-    /* istanbul ignore next -- unreachable: #buildParams is only called with count > 0 from #traverse */
-    if (count === 0) return {}
-
-    const params: Record<string, string> = {}
-    const entries = new Array<DynamicParam>(count)
-    let entry = paramHead
-
-    for (let i = count - 1; i >= 0 && entry; i--) {
-      entries[i] = entry
-      entry = entry.previous
+      return null
     }
 
-    for (let i = 0; i < count; i++) {
-      const entry = entries[i]!
-      params[entry.name] = entry.value
-    }
-
-    return params
+    const node = visit(this.root, 0)
+    return node ? { node, params: params ?? {} } : null
   }
 }

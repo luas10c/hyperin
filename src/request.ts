@@ -293,12 +293,15 @@ export class Request<
   }
 
   get ipAddress(): string {
-    const locals = this.locals as {
-      trustedClientIp?: string
-    }
+    // Peek at state without going through the `locals` getter, which would
+    // allocate a locals bag even when nobody set one (the common case when
+    // trust proxy is disabled and dispatch stored nothing).
+    const locals = initRequestState(this).locals as
+      | { trustedClientIp?: string }
+      | undefined
 
     return (
-      locals.trustedClientIp ?? normalizeIp(this.socket?.remoteAddress) ?? ''
+      locals?.trustedClientIp ?? normalizeIp(this.socket?.remoteAddress) ?? ''
     )
   }
 
