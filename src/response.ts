@@ -49,29 +49,26 @@ export interface CookieOptions {
 
 type CookieTuple = [name: string, value: string, options?: CookieOptions]
 
-type ResponseState = {
-  sent: boolean
+type ResponseWithSent = ServerResponse & {
+  _hyperinSent?: boolean
 }
 
-const responseStateKey = Symbol('hyperin.response.state')
-
-type ResponseWithState = ServerResponse & {
-  [responseStateKey]?: ResponseState
-}
-
-function initResponseState(response: ResponseWithState): ResponseState {
-  let state = response[responseStateKey]
-  if (!state) {
-    state = { sent: false }
-    response[responseStateKey] = state
+/** Direct boolean flag (non-enumerable) instead of a state object reached
+ * through a symbol on every access — `sent` is read and written on every
+ * response. */
+function initSentFlag(response: ResponseWithSent): void {
+  if (!('_hyperinSent' in response)) {
+    Object.defineProperty(response, '_hyperinSent', {
+      value: false,
+      writable: true,
+      configurable: true
+    })
   }
-
-  return state
 }
 
 export function attachResponseMethods(response: ServerResponse): Response {
   Object.setPrototypeOf(response, Response.prototype)
-  initResponseState(response)
+  initSentFlag(response)
   return response as Response
 }
 
@@ -119,7 +116,7 @@ function endWithoutBody(response: Response): Response {
   }
 
   response.end()
-  initResponseState(response).sent = true
+  response._hyperinSent = true
   return response
 }
 
@@ -132,10 +129,13 @@ function endWithStringBody(
     return endWithoutBody(response)
   }
 
+  // NOTE: keep setHeader + end (implicit header flush) rather than a single
+  // writeHead: the compress middleware intercepts `end` to rewrite the body
+  // and headers before they are flushed, which writeHead would preempt.
   response.setHeader('Content-Type', resolveContentType(response, contentType))
   response.setHeader('Content-Length', byteLength(value))
   response.end(value)
-  initResponseState(response).sent = true
+  response._hyperinSent = true
   return response
 }
 
@@ -151,7 +151,7 @@ function endWithBufferBody(
   response.setHeader('Content-Type', resolveContentType(response, contentType))
   response.setHeader('Content-Length', value.length)
   response.end(value)
-  initResponseState(response).sent = true
+  response._hyperinSent = true
   return response
 }
 
@@ -213,13 +213,16 @@ function validateCookieOptions(options: CookieOptions): {
 }
 
 export class Response extends ServerResponse<Request> {
+  /** @internal Direct sent flag; see `initSentFlag`. */
+  declare _hyperinSent: boolean
+
   constructor(request: Request) {
     super(request)
-    initResponseState(this)
+    initSentFlag(this)
   }
 
   get sent(): boolean {
-    return initResponseState(this).sent || this.writableEnded
+    return this._hyperinSent === true || this.writableEnded
   }
 
   get contentLength(): number {
@@ -268,7 +271,7 @@ export class Response extends ServerResponse<Request> {
 
     if (body === undefined || body === null) {
       this.end()
-      initResponseState(this).sent = true
+      this._hyperinSent = true
       return this
     }
 
@@ -296,7 +299,7 @@ export class Response extends ServerResponse<Request> {
     this.setHeader('Location', url)
     this.statusCode = statusCode
     this.end()
-    initResponseState(this).sent = true
+    this._hyperinSent = true
     return this
   }
 
