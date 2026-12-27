@@ -25,9 +25,7 @@ export interface CorsOptions {
   exposedHeaders?: string | string[]
   /**
    * Enables `Access-Control-Allow-Credentials: true`.
-   *
-   * Browsers reject credentialed CORS responses with `Access-Control-Allow-Origin: *`.
-   * Use a fixed origin, allowlist, regexp, or resolver when cookies or auth headers are involved.
+   * Throws a `TypeError` when combined with `origin: '*'`.
    */
   credentials?: boolean
   maxAge?: number
@@ -38,7 +36,7 @@ export interface CorsOptions {
 const DEFAULT_CORS: Required<CorsOptions> = {
   origin: '*',
   methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-  allowedHeaders: '', // vazio = reflete Access-Control-Request-Headers
+  allowedHeaders: '',
   exposedHeaders: '',
   credentials: false,
   maxAge: 0,
@@ -46,12 +44,10 @@ const DEFAULT_CORS: Required<CorsOptions> = {
   optionsSuccessStatus: 204
 }
 
-// Normalize string|string[] to string
 function toHeaderValue(v: string | string[]): string {
   return Array.isArray(v) ? v.join(', ') : v
 }
 
-// Resolve the origin — returns the string to use or false to block
 async function resolveOrigin(
   origin: CorsOptions['origin'],
   reqOrigin: string | undefined
@@ -64,7 +60,6 @@ async function resolveOrigin(
     return false
   }
 
-  // true -> reflect the origin of the request (or '*' if none provided)
   if (origin === true) {
     return reqOrigin || '*'
   }
@@ -79,9 +74,9 @@ async function resolveOrigin(
 
   if (Array.isArray(origin)) {
     return reqOrigin
-      && origin.some((o: RegExp | string) =>
+      && origin.some((o: RegExp | string) => (
         o instanceof RegExp ? o.test(reqOrigin) : o === reqOrigin
-      )
+      ))
       ? reqOrigin
       : false
   }
@@ -106,6 +101,13 @@ function resolveAllowedOrigin(
 export function cors(options: CorsOptions = {}): Middleware {
   const cfg = { ...DEFAULT_CORS, ...options }
 
+  if (cfg.credentials && cfg.origin === '*') {
+    throw new TypeError(
+      'CORS: `origin: "*"` cannot be used with `credentials: true`. '
+      + 'Specify an explicit origin allowlist, RegExp, resolver function, or `origin: true`.'
+    )
+  }
+
   return async ({ request, response, next }) => {
     const reqOrigin = request.headers['origin'] as string | undefined
     const methods = toHeaderValue(cfg.methods)
@@ -116,17 +118,14 @@ export function cors(options: CorsOptions = {}): Middleware {
       cfg.credentials
     )
 
-    // ── Preflight (OPTIONS) ────────────────────────────────────
     if (request.method === 'OPTIONS') {
       if (allowOrigin === false) {
-        // origin not allowed — pass to the next handler
         if (cfg.preflightContinue) return void (await next())
         return void response.status(cfg.optionsSuccessStatus).send()
       }
 
       response.header('Access-Control-Allow-Origin', allowOrigin)
 
-      // Vary: Origin whenever not '*'
       if (allowOrigin !== '*') {
         response.header(
           'Vary',
@@ -140,7 +139,6 @@ export function cors(options: CorsOptions = {}): Middleware {
 
       response.header('Access-Control-Allow-Methods', methods)
 
-      // allowedHeaders: uses the request headers if not configured
       const allowedHeaders = cfg.allowedHeaders
         ? toHeaderValue(cfg.allowedHeaders)
         : (request.headers['access-control-request-headers'] as
@@ -149,7 +147,6 @@ export function cors(options: CorsOptions = {}): Middleware {
 
       if (allowedHeaders) {
         response.header('Access-Control-Allow-Headers', allowedHeaders)
-        // Vary: Access-Control-Request-Headers se refletiu os headers do request
         if (!cfg.allowedHeaders) {
           const vary = response.getHeader('Vary')
           response.header(
@@ -170,9 +167,8 @@ export function cors(options: CorsOptions = {}): Middleware {
       return void response.status(cfg.optionsSuccessStatus).send()
     }
 
-    // ── Normal request ───────────────────────────────────────
     if (allowOrigin === false) {
-      return void (await next()) // does not block — only avoids setting headers
+      return void (await next())
     }
 
     response.header('Access-Control-Allow-Origin', allowOrigin)
