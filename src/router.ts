@@ -7,22 +7,18 @@ function _nullable<T>(value: T | null | undefined): T | null {
   return value != null ? value : null
 }
 
-// ─────────────────────────────────────────────────────────────
-// Error middleware marker
-// ─────────────────────────────────────────────────────────────
-
 /** Symbol used to mark a function as an error middleware. */
 export const ERROR_MIDDLEWARE_SYMBOL = Symbol.for('hyperin.errorMiddleware')
 
-export type HttpMethod
-  = | 'GET'
-    | 'POST'
-    | 'PUT'
-    | 'PATCH'
-    | 'DELETE'
-    | 'HEAD'
-    | 'OPTIONS'
-    | 'ALL'
+export type HttpMethod =
+  | 'GET'
+  | 'POST'
+  | 'PUT'
+  | 'PATCH'
+  | 'DELETE'
+  | 'HEAD'
+  | 'OPTIONS'
+  | 'ALL'
 
 interface TrieNode {
   children: Map<string, TrieNode>

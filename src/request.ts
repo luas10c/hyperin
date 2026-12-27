@@ -8,12 +8,12 @@ import { isUnsafePropertyKey } from '#/utils/sanitize'
 export type RequestParams = Record<string, unknown>
 export type RequestQuery = ParsedUrlQuery | Record<string, unknown>
 export type RequestFiles = Record<string, unknown>
-export type RequestBody
-  = | Record<string, string>
-    | Record<string, unknown>
-    | Record<string, string | string[]>
-    | string
-    | undefined
+export type RequestBody =
+  | Record<string, string>
+  | Record<string, unknown>
+  | Record<string, string | string[]>
+  | string
+  | undefined
 
 type RequestState<TQuery extends RequestQuery = RequestQuery> = {
   parsedUrl: URL | null
@@ -61,10 +61,6 @@ export function attachRequestMethods(request: IncomingMessage): Request {
   initRequestState(request)
   return request as Request
 }
-
-// ─────────────────────────────────────────────────────────────
-// Request
-// ─────────────────────────────────────────────────────────────
 
 export class Request<
   TBody = RequestBody,

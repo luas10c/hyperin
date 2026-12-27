@@ -93,7 +93,6 @@ function isSecureRequest(request: Request): boolean {
     return forwardedProtocol.toLowerCase() === 'https'
   }
 
-  // Avoid using 'any' in types: inspect TLS status safely
   const sock = request.socket as unknown as { encrypted?: boolean }
   if (typeof sock?.encrypted === 'boolean') {
     return sock.encrypted

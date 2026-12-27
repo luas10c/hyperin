@@ -70,7 +70,6 @@ export function serveStatic(
       return
     }
 
-    // request.path is relative to the mounted prefix, while request.url stays original.
     let urlPath: string
     try {
       /* istanbul ignore next -- request.path is always set by the framework */
@@ -82,7 +81,6 @@ export function serveStatic(
       })
     }
 
-    // Prevent path traversal
     const filePath = resolve(resolvedDirectory, '.' + sep + urlPath)
     const rel = relative(resolvedDirectory, filePath)
     if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
@@ -92,7 +90,6 @@ export function serveStatic(
       })
     }
 
-    // Dotfiles
     const hasDot = urlPath
       .split('/')
       .some((s) => s.startsWith('.') && s.length > 1)
@@ -136,7 +133,6 @@ export function serveStatic(
 
     const fileStat = resolvedFile.stat
 
-    // Directory → attempts to serve index
     if (fileStat.isDirectory()) {
       if (!index) {
         await next()

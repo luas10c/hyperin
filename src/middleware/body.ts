@@ -425,10 +425,6 @@ export function json(options: JsonOptions = {}): Middleware {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// urlencoded()
-// ─────────────────────────────────────────────────────────────
-
 /** Simple parser (extended: false) — equivalent to the native `querystring`.
  * Supports only string and string[] per key.
  */
@@ -510,7 +506,6 @@ function assignDeep(
 
   const bracketIdx = key.indexOf('[')
 
-  // Simple key: no brackets
   if (bracketIdx === -1) {
     const existing = obj[key]
     if (existing === undefined) {
@@ -531,14 +526,12 @@ function assignDeep(
     return
   }
 
-  // tags[] -> array
   if (rest === '') {
     if (!Array.isArray(obj[head])) obj[head] = []
     ;(obj[head] as unknown[]).push(value)
     return
   }
 
-  // user[name] -> object
   if (!obj[head] || typeof obj[head] !== 'object') {
     obj[head] = createSafeRecord()
   }
@@ -564,7 +557,6 @@ export function urlencoded(options: UrlencodedOptions = {}): Middleware {
   const matchesType = compileTypeMatcher(type)
 
   return async ({ request, response, next }) => {
-    // 0. Skip quickly if there is no expected body (GET, HEAD, etc.)
     if (
       !request.headers['content-length']
       && !request.headers['transfer-encoding']
@@ -572,12 +564,10 @@ export function urlencoded(options: UrlencodedOptions = {}): Middleware {
       return next()
     }
 
-    // 1. Content-Type
     if (!matchesType(request)) {
       return next()
     }
 
-    // 2. Charset — urlencoded supports utf-8 and latin1
     const charset = getCharset(
       // istanbul ignore next -- defensive guard
       request.headers['content-type'] || '',
@@ -591,7 +581,6 @@ export function urlencoded(options: UrlencodedOptions = {}): Middleware {
       })
     }
 
-    // 3. Lê o body
     let buf: Buffer
     try {
       buf = await readRawBody(request, { inflate, limit })
@@ -603,12 +592,10 @@ export function urlencoded(options: UrlencodedOptions = {}): Middleware {
         .json({ error: e.message, type: e.type })
     }
 
-    // 4. Body vazio
     if (buf.length === 0) {
       return next()
     }
 
-    // 5. verify hook
     if (verify) {
       try {
         verify(request, response, buf, charset)
@@ -620,10 +607,8 @@ export function urlencoded(options: UrlencodedOptions = {}): Middleware {
       }
     }
 
-    // 6. Decodifica
     const text = buf.toString(charset as BufferEncoding)
 
-    // 7. Parseia
     try {
       request.body = extended
         ? parseExtended(text, parameterLimit, depth)

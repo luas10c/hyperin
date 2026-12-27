@@ -2,10 +2,6 @@ import { ServerResponse } from 'node:http'
 
 import type { Request } from './request'
 
-// ─────────────────────────────────────────────────────────────
-// Response
-// ─────────────────────────────────────────────────────────────
-
 export interface CookieOptions {
   /**
    * Cookie lifetime in seconds.

@@ -41,15 +41,15 @@ import type {
 
 const HYPERIN_CORE = Symbol.for('hyperin.core')
 
-export type HttpMethod
-  = | 'GET'
-    | 'POST'
-    | 'PUT'
-    | 'PATCH'
-    | 'DELETE'
-    | 'HEAD'
-    | 'OPTIONS'
-    | 'ALL'
+export type HttpMethod =
+  | 'GET'
+  | 'POST'
+  | 'PUT'
+  | 'PATCH'
+  | 'DELETE'
+  | 'HEAD'
+  | 'OPTIONS'
+  | 'ALL'
 
 export interface RouterOptions {
   /**
@@ -116,9 +116,6 @@ export type AppSetting = 'x-powered-by' | 'trust proxy'
  * app is reachable exclusively through trusted reverse proxies.
  */
 export type TrustProxyConfig = TrustProxySetting
-
-// RouteChain
-// ─────────────────────────────────────────────────────────────
 
 interface RouteChain {
   get(...handlers: Handler[]): RouteChain
@@ -740,25 +737,16 @@ function buildRouteOptionHandlers(options: RouteSchemaOptions): Handler[] {
   return handlers
 }
 
-// ─────────────────────────────────────────────────────────────
-// Hyperin
-// ─────────────────────────────────────────────────────────────
-
 class Hyperin {
   #router: RadixRouter
   #server: Server | null = null
   #boundServer: Server | null = null
   #prefix: string
 
-  // ── Graceful shutdown state ──────────────────────────────────
-  // Counter of requests currently being processed.
   #activeRequests = 0
-  // Flipped to true on the first shutdown() call to reject new work.
   #shuttingDown = false
-  // Resolves the drain Promise when #activeRequests reaches 0.
   #drainResolve: (() => void) | null = null
   #drainTarget = 0
-  // Signal handlers registered by graceful(), kept for cleanup.
   #signalHandlers: Array<{ signal: NodeJS.Signals, handler: () => void }> = []
   #gracefulOptions: ShutdownOptions = {}
   #requestContext = new AsyncLocalStorage<{ active: true }>()
@@ -773,10 +761,6 @@ class Hyperin {
     this.#prefix = opts.prefix || ''
     this.#router = new RadixRouter()
   }
-
-  // ──────────────────────────────────────────────
-  // Middleware
-  // ──────────────────────────────────────────────
 
   use(handler: AnyErrorHandler): this
   use(handler: AnyHandler): this
@@ -837,10 +821,6 @@ class Hyperin {
 
     return this
   }
-
-  // ──────────────────────────────────────────────
-  // Route registration
-  // ──────────────────────────────────────────────
 
   get(
     path: string,
@@ -1199,16 +1179,10 @@ class Hyperin {
     this.#websocketsHub = hub
   }
 
-  // ──────────────────────────────────────────────
-  // Request dispatch
-  // ──────────────────────────────────────────────
-
   async #dispatch(
     rawRequest: IncomingMessage,
     rawResponse: ServerResponse
   ): Promise<void> {
-    // During shutdown, reject requests that slip through on keep-alive
-    // sockets that were open before server.close() was called.
     if (this.#shuttingDown) {
       rawResponse.setHeader('Connection', 'close')
       rawResponse.statusCode = 503
@@ -1216,7 +1190,6 @@ class Hyperin {
       return
     }
 
-    // Track in-flight count so shutdown() knows when it's safe to exit.
     this.#activeRequests++
     const finalizeRequest = () => {
       this.#activeRequests--
@@ -1233,10 +1206,6 @@ class Hyperin {
       ? (rawResponse as Response)
       : attachResponseMethods(rawResponse)
 
-    // Expose app-level proxy trust settings to the request instance.
-    // With trust proxy disabled (the default), skip touching `locals`
-    // entirely: `request.ipAddress` falls back to the socket address, and
-    // allocating a locals bag per request would be pure overhead.
     if (this.#trustProxyEnabled !== false) {
       request.locals.trustProxy = this.#trustProxyEnabled
       const trustedForwardedHeadersResult
@@ -1290,21 +1259,12 @@ class Hyperin {
         .json({ statusCode: 404, message: 'Not Found' })
     }
 
-    // Static routes share EMPTY_PARAMS; assigning it would allocate a fresh
-    // `{}` per request. Skip the assignment and let the `params` getter
-    // create one lazily on first access instead.
     if (match.params !== EMPTY_PARAMS) {
       request.params = match.params
     }
 
     const { handlers, middlewares } = match
 
-    // Fast path: single handler, no snapshot middlewares (precomputed on
-    // the match at registration). Skips the AsyncLocalStorage wrapper,
-    // per-handler `next` closures and promise chaining. Error behavior is
-    // preserved; when error middlewares exist we fall through to the
-    // generic pipeline. Note: `shutdown()` called from inside a fast-path
-    // handler is not drain-exempt (no ALS store), unlike the generic path.
     if (
       match.fastHandler !== null
       && this.#router.errorMiddlewares.length === 0
@@ -1358,7 +1318,6 @@ class Hyperin {
       }
       return
     }
-    // It iterates through global middlewares followed by route handlers without creating a new array.
     const mLen = middlewares.length
     const hLen = handlers.length
     const total = mLen + hLen
@@ -1484,10 +1443,6 @@ class Hyperin {
       writeDefaultErrorResponse()
     }
   }
-
-  // ──────────────────────────────────────────────
-  // Server lifecycle
-  // ──────────────────────────────────────────────
 
   /**
    * Gracefully shuts down the server:
@@ -1723,15 +1678,15 @@ class Hyperin {
   }
 }
 
-type RouteMethodName
-  = | 'get'
-    | 'post'
-    | 'put'
-    | 'patch'
-    | 'delete'
-    | 'head'
-    | 'options'
-    | 'all'
+type RouteMethodName =
+  | 'get'
+  | 'post'
+  | 'put'
+  | 'patch'
+  | 'delete'
+  | 'head'
+  | 'options'
+  | 'all'
 
 export function hyperin(): Application {
   const core = new Hyperin()
