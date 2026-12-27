@@ -87,11 +87,8 @@ export interface JsonOptions extends BodyParserOptions {
   reviver?: (key: string, value: unknown) => unknown
 
   /**
-   * Recursively rebuild the parsed JSON value, dropping unsafe keys
-   * (`__proto__`, `constructor`, `prototype`) and converting plain objects
-   * to null-prototype records. This runs against every parsed body, so it
-   * costs a significant fraction of parse time on large payloads.
-   * @default false
+   * Drop unsafe keys (`__proto__`, `constructor`, `prototype`) from parsed JSON.
+   * @default true
    */
   sanitize?: boolean
 }
@@ -330,14 +327,19 @@ function resolveLimit(
   return parseLimit(limit)
 }
 
-// ─────────────────────────────────────────────────────────────
-// json()
-// ─────────────────────────────────────────────────────────────
+function mayContainUnsafeJsonKey(text: string): boolean {
+  return (
+    text.includes('__proto__')
+    || text.includes('constructor')
+    || text.includes('prototype')
+    || text.includes('\\u')
+  )
+}
 
 export function json(options: JsonOptions = {}): Middleware {
   const inflate = options.inflate ?? true
   const strict = options.strict ?? true
-  const sanitize = options.sanitize ?? false
+  const sanitize = options.sanitize ?? true
   const defaultCharset = options.defaultCharset ?? 'utf-8'
   const reviver = options.reviver
   const verify = options.verify
@@ -346,7 +348,6 @@ export function json(options: JsonOptions = {}): Middleware {
   const matchesType = compileTypeMatcher(type)
 
   return async ({ request, response, next }) => {
-    // 0. Skip rápido se não há body esperado (GET, HEAD, etc.)
     if (
       !request.headers['content-length']
       && !request.headers['transfer-encoding']
@@ -354,13 +355,10 @@ export function json(options: JsonOptions = {}): Middleware {
       return next()
     }
 
-    // 1. Only processes if the Content-Type matches.
     if (!matchesType(request)) {
       return next()
     }
 
-    // 2. Charset — JSON accepts only utf-8 / utf-16 / utf-32 (RFC 4627)
-    //    Na prática, só permitimos utf-8 e latin1 como fallback.
     const charset = getJsonCharset(
       request.headers['content-type'],
       defaultCharset
@@ -373,7 +371,6 @@ export function json(options: JsonOptions = {}): Middleware {
       })
     }
 
-    // 3. Read the body
     let buf: Buffer
     try {
       buf = await readRawBody(request, { inflate, limit })
@@ -384,12 +381,10 @@ export function json(options: JsonOptions = {}): Middleware {
         .json({ error: e.message, type: e.type })
     }
 
-    // 4. Body vazio
     if (buf.length === 0) {
       return next()
     }
 
-    // 5. verify hook
     if (verify) {
       try {
         verify(request, response, buf, charset)
@@ -401,7 +396,6 @@ export function json(options: JsonOptions = {}): Middleware {
       }
     }
 
-    // 6. strict mode: só aceita objeto ou array no topo
     if (strict) {
       const first = getFirstJsonToken(buf)
       if (first !== '{' && first !== '[') {
@@ -412,13 +406,15 @@ export function json(options: JsonOptions = {}): Middleware {
       }
     }
 
-    // 7. Decodifica bytes → string
     const text = buf.toString(charset as BufferEncoding)
 
-    // 8. Parseia
     try {
       const parsed: unknown = JSON.parse(text, reviver)
-      request.body = (sanitize ? sanitizeJsonValue(parsed) : parsed) as RequestBody
+      request.body = (
+        sanitize && mayContainUnsafeJsonKey(text)
+          ? sanitizeJsonValue(parsed)
+          : parsed
+      ) as RequestBody
     } catch {
       return void response
         .status(400)

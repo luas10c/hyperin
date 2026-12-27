@@ -1371,9 +1371,9 @@ describe('body parsers', () => {
   it('urlencoded parse error without status returns 400 (lines 624-625 false branches)', async () => {
     const app = hyperin()
     app.use(urlencoded({ extended: true }))
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
 
     const response: Response = await request(app.handler)
       .post('/test')
@@ -1514,7 +1514,9 @@ describe('body parsers', () => {
   it('rejects payload exceeding content-length pre-check', async () => {
     const app = hyperin()
     app.use(json({ limit: 10 }))
-    app.post('/test', (({ response }: any) => { response.json({ ok: true }) }) as any)
+    app.post('/test', ({ response }) => {
+      response.json({ ok: true })
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/json')
@@ -1526,9 +1528,9 @@ describe('body parsers', () => {
   it('parses urlencoded body with semicolon charset', async () => {
     const app = hyperin()
     app.use(urlencoded())
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/x-www-form-urlencoded ; charset=utf-8')
@@ -1540,9 +1542,9 @@ describe('body parsers', () => {
   it('skips urlencoded parser when content-type is application/json', async () => {
     const app = hyperin()
     app.use(urlencoded())
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/json')
@@ -1553,9 +1555,9 @@ describe('body parsers', () => {
   it('handles urlencoded parse error with status code', async () => {
     const app = hyperin()
     app.use(urlencoded({ parameterLimit: 1 }))
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/x-www-form-urlencoded')
@@ -1566,9 +1568,9 @@ describe('body parsers', () => {
   it('matches content type with space after semicolon', async () => {
     const app = hyperin()
     app.use(json())
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/json ; charset=utf-8')
@@ -1580,9 +1582,9 @@ describe('body parsers', () => {
   it('returns 413 when body exceeds urlencoded limit', async () => {
     const app = hyperin()
     app.use(urlencoded({ limit: 50 }))
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/x-www-form-urlencoded')
@@ -1593,9 +1595,9 @@ describe('body parsers', () => {
   it('returns 415 for unsupported charset in urlencoded', async () => {
     const app = hyperin()
     app.use(urlencoded())
-    app.post('/test', (({ request, response }: any) => {
+    app.post('/test', ({ request, response }) => {
       response.json({ body: request.body })
-    }) as any)
+    })
     const res = await request(app.handler)
       .post('/test')
       .set('Content-Type', 'application/x-www-form-urlencoded; charset=utf-16')
@@ -1693,7 +1695,6 @@ describe('body parser content-type matrix gaps', () => {
   })
 })
 
-
 describe('body parser matcher internals', () => {
   it('runs charset helpers when a predicate matcher accepts missing types', async () => {
     const app = hyperin()
@@ -1718,8 +1719,6 @@ describe('body parser matcher internals', () => {
     expect(res.status).toBe(200)
   })
 })
-
-
 
 describe('body parser matcher edge branches', () => {
   it('runs predicate matchers against requests without content-type', async () => {
@@ -1760,7 +1759,6 @@ describe('body parser matcher edge branches', () => {
   })
 })
 
-
 describe('body parser error status matrix', () => {
   it('maps unsupported charsets to 415', async () => {
     const app = hyperin()
@@ -1789,7 +1787,6 @@ describe('body parser error status matrix', () => {
   })
 })
 
-
 describe('body parser charset rejection', () => {
   it('maps unsupported charset errors to 415 status', async () => {
     const app = hyperin()
@@ -1805,7 +1802,6 @@ describe('body parser charset rejection', () => {
   })
 })
 
-
 describe('body parser unsupported charset', () => {
   it('maps unknown charsets to 415 via error chain', async () => {
     const app = hyperin()
@@ -1818,5 +1814,66 @@ describe('body parser unsupported charset', () => {
       .send('{"a":1}')
 
     expect([400, 415]).toContain(res.status)
+  })
+})
+
+describe('json fast-scan sanitization', () => {
+  it('strips prototype pollution keys by default via fast scan', async () => {
+    const app = hyperin()
+    app.use(json())
+    app.post('/default-sanitize', ({ request }) => ({
+      hasProto: Object.prototype.hasOwnProperty.call(request.body, '__proto__'),
+      hasConstructor: Object.prototype.hasOwnProperty.call(
+        request.body,
+        'constructor'
+      ),
+      safe: (request.body as Record<string, unknown>).safe
+    }))
+
+    const res = await request(app)
+      .post('/default-sanitize')
+      .set('Content-Type', 'application/json')
+      .send('{"__proto__":{"polluted":true},"constructor":{"x":1},"safe":true}')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({
+      hasProto: false,
+      hasConstructor: false,
+      safe: true
+    })
+  })
+
+  it('strips unicode-escaped prototype pollution keys by default', async () => {
+    const app = hyperin()
+    app.use(json())
+    app.post('/unicode-sanitize', ({ request }) => ({
+      hasProto: Object.prototype.hasOwnProperty.call(request.body, '__proto__'),
+      safe: (request.body as Record<string, unknown>).safe
+    }))
+
+    const res = await request(app)
+      .post('/unicode-sanitize')
+      .set('Content-Type', 'application/json')
+      .send('{"\\u005f_proto__":{"polluted":true},"safe":1}')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ hasProto: false, safe: 1 })
+  })
+
+  it('skips sanitization when sanitize: false is explicitly set', async () => {
+    const app = hyperin()
+    app.use(json({ sanitize: false }))
+    app.post('/no-sanitize', ({ request }) => ({
+      hasProto: Object.prototype.hasOwnProperty.call(request.body, '__proto__'),
+      safe: (request.body as Record<string, unknown>).safe
+    }))
+
+    const res = await request(app)
+      .post('/no-sanitize')
+      .set('Content-Type', 'application/json')
+      .send('{"__proto__":{"polluted":true},"safe":true}')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ hasProto: true, safe: true })
   })
 })
