@@ -7,7 +7,6 @@
   <a href="https://npm.im/hyperin"><img src="https://badgen.net/npm/v/hyperin"></a>
   <a href="https://npm.im/hyperin"><img src="https://badgen.net/npm/dm/hyperin"></a>
   <a href="https://npm.im/hyperin"><img src="https://img.shields.io/badge/ESLint-3A33D1?logo=eslint" alt="eslint"></a>
-  <a href="https://npm.im/hyperin"><img src="https://img.shields.io/badge/Prettier-21323b?logo=prettier&logoColor=ffffff" alt="prettier"></a>
   <a href="https://npm.im/hyperin"><img src="https://img.shields.io/github/license/luas10c/hyperin" alt="github license"></a>
 </div>
 <br><br>
