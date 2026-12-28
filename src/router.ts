@@ -149,7 +149,7 @@ function normalizeRoutePath(path: string): string {
 
 interface SingleParamRoute {
   paramName: string
-  record: RouteRecord
+  result: MatchResult
 }
 
 export class RadixRouter {
@@ -285,7 +285,13 @@ export class RadixRouter {
         const prefix = path.slice(0, lastSlash + 1)
         this.singleParamGetRoutes.set(prefix, {
           paramName: singleParamName,
-          record
+          result: {
+            handlers: record.handlers,
+            middlewares: record.middlewares,
+            params: EMPTY_PARAMS,
+            matched: true,
+            fastHandler: record.fastHandler
+          }
         })
       }
     }
@@ -305,14 +311,10 @@ export class RadixRouter {
             path.slice(0, lastSlash + 1)
           )
           if (singleMatch) {
-            const { record, paramName } = singleMatch
-            return {
-              handlers: record.handlers,
-              middlewares: record.middlewares,
-              params: { [paramName]: path.slice(lastSlash + 1) },
-              matched: true,
-              fastHandler: record.fastHandler
+            singleMatch.result.params = {
+              [singleMatch.paramName]: path.slice(lastSlash + 1)
             }
+            return singleMatch.result
           }
         }
       }
