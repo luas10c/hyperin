@@ -55,6 +55,8 @@ function unsignCookie(
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
 
+    if (signature.length !== expected.length) continue
+
     const actualBuffer = Buffer.from(signature)
     const expectedBuffer = Buffer.from(expected)
 

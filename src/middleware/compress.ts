@@ -404,14 +404,18 @@ export function compress(options: CompressOptions = {}): Middleware {
         encoding = undefined
       }
 
-      const endBuffer
-        = chunk !== undefined ? toBuffer(chunk, encoding as BufferEncoding) : null
+      const finalChunkLength
+        = chunk === undefined
+          ? undefined
+          : typeof chunk === 'string'
+            ? Buffer.byteLength(chunk, encoding)
+            : chunk.length
 
       if (
         !passthrough
         && !compressionStream
         && bufferedLength === 0
-        && shouldSkipCompressionCheck(endBuffer?.length)
+        && shouldSkipCompressionCheck(finalChunkLength)
       ) {
         if (chunk === undefined) {
           // istanbul ignore next -- defensive guard

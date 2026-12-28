@@ -470,17 +470,26 @@ export function throttler(options: RateLimitOptions = {}): Middleware {
   const requestPropertyName = options.requestPropertyName ?? 'rateLimit'
   const algorithm = options.algorithm ?? 'fixed-window'
   const windowMs = Math.max(1, options.windowMs ?? 60_000)
+  const staticResolvedOptions: RateLimitStoreOptions | null
+    = typeof options.limit === 'function'
+      ? null
+      : {
+          algorithm,
+          limit: options.limit ?? 100,
+          windowMs
+        }
 
   return async ({ request, response, next }) => {
     if (options.skip?.(request, response)) {
       return void (await next())
     }
 
-    const resolvedOptions: RateLimitStoreOptions = {
-      algorithm,
-      limit: await resolveLimit(request, response, options.limit),
-      windowMs
-    }
+    const resolvedOptions: RateLimitStoreOptions
+      = staticResolvedOptions ?? {
+        algorithm,
+        limit: await resolveLimit(request, response, options.limit),
+        windowMs
+      }
     const key = await resolveKey(request, response, options)
     const result = await store.consume(key, resolvedOptions)
 
