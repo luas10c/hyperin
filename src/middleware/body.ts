@@ -327,13 +327,10 @@ function resolveLimit(
   return parseLimit(limit)
 }
 
+const UNSAFE_JSON_KEY_REGEX = /__proto__|constructor|prototype|\\u/
+
 function mayContainUnsafeJsonKey(text: string): boolean {
-  return (
-    text.includes('__proto__')
-    || text.includes('constructor')
-    || text.includes('prototype')
-    || text.includes('\\u')
-  )
+  return UNSAFE_JSON_KEY_REGEX.test(text)
 }
 
 export function json(options: JsonOptions = {}): Middleware {
@@ -425,6 +422,10 @@ export function json(options: JsonOptions = {}): Middleware {
   }
 }
 
+function decodeFormComponent(str: string): string {
+  return decodeURIComponent(str.includes('+') ? str.replace(/\+/g, ' ') : str)
+}
+
 /** Simple parser (extended: false) — equivalent to the native `querystring`.
  * Supports only string and string[] per key.
  */
@@ -446,10 +447,9 @@ function parseSimple(
   for (const pair of pairs) {
     if (!pair) continue
     const eqIdx = pair.indexOf('=')
-    const decode = (str: string) => decodeURIComponent(str.replace(/\+/g, ' '))
 
-    const key = decode(eqIdx === -1 ? pair : pair.slice(0, eqIdx))
-    const value = eqIdx === -1 ? '' : decode(pair.slice(eqIdx + 1))
+    const key = decodeFormComponent(eqIdx === -1 ? pair : pair.slice(0, eqIdx))
+    const value = eqIdx === -1 ? '' : decodeFormComponent(pair.slice(eqIdx + 1))
 
     if (!key) continue
     if (isUnsafePropertyKey(key)) continue
@@ -505,8 +505,9 @@ function assignDeep(
   }
 
   const bracketIdx = key.indexOf('[')
+  const closeIdx = bracketIdx === -1 ? -1 : key.indexOf(']', bracketIdx)
 
-  if (bracketIdx === -1) {
+  if (bracketIdx === -1 || closeIdx === -1) {
     const existing = obj[key]
     if (existing === undefined) {
       obj[key] = value
@@ -519,8 +520,8 @@ function assignDeep(
   }
 
   const head = key.slice(0, bracketIdx)
-  const rest = key.slice(bracketIdx + 1, key.indexOf(']', bracketIdx))
-  const tail = key.slice(key.indexOf(']', bracketIdx) + 1)
+  const rest = key.slice(bracketIdx + 1, closeIdx)
+  const tail = key.slice(closeIdx + 1)
 
   if (isUnsafePropertyKey(head) || (rest !== '' && isUnsafePropertyKey(rest))) {
     return
