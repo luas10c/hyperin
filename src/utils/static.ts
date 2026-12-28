@@ -73,6 +73,23 @@ function parseRangeHeader(value: string, size: number): ByteRange | null {
   }
 }
 
+function matchesIfNoneMatch(header: string, etag: string): boolean {
+  const trimmed = header.trim()
+  if (trimmed === '*') return true
+
+  const normalizedEtag = etag.startsWith('W/') ? etag.slice(2) : etag
+  const candidates = trimmed.split(',')
+
+  for (let i = 0; i < candidates.length; i++) {
+    let candidate = candidates[i]!.trim()
+    if (candidate === '*') return true
+    if (candidate.startsWith('W/')) candidate = candidate.slice(2)
+    if (candidate === normalizedEtag) return true
+  }
+
+  return false
+}
+
 export function pipeFile(
   filePath: string,
   stat: Stats,
@@ -96,9 +113,10 @@ export function pipeFile(
 
   if (options.etag) {
     const ifNoneMatch = request.headers['if-none-match']
-    if (ifNoneMatch && ifNoneMatch === etagValue) {
+    if (ifNoneMatch && matchesIfNoneMatch(ifNoneMatch, etagValue)) {
       response.statusCode = 304
       response.end()
+      response._hyperinSent = true
       return
     }
   }
@@ -112,6 +130,7 @@ export function pipeFile(
     ) {
       response.statusCode = 304
       response.end()
+      response._hyperinSent = true
       return
     }
   }
@@ -129,6 +148,7 @@ export function pipeFile(
     response.setHeader('Content-Range', `bytes */${stat.size}`)
     response.setHeader('Content-Length', '0')
     response.end()
+    response._hyperinSent = true
     return
   }
 
@@ -147,9 +167,11 @@ export function pipeFile(
 
   if (request.method === 'HEAD') {
     response.end()
+    response._hyperinSent = true
     return
   }
 
+  response._hyperinSent = true
   const stream = createReadStream(filePath, range ? { start, end } : undefined)
   /* istanbul ignore next -- TOCTOU edge - file exists at check but errors on read */
   stream.on('error', () => {
