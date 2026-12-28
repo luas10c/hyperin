@@ -913,4 +913,25 @@ describe('serve-static invalid range micro-cases', () => {
       .set('Range', 'bytes=-abc')
     expect(res.status).toBe(416)
   })
+
+  it('matches weak, multiple, and wildcard If-None-Match headers', async () => {
+    const app = buildRangeApp()
+    const initial = await request(app).get('/note.txt')
+    const etag = initial.headers.etag as string
+
+    const weak = await request(app)
+      .get('/note.txt')
+      .set('If-None-Match', `W/${etag}`)
+    expect(weak.status).toBe(304)
+
+    const multiple = await request(app)
+      .get('/note.txt')
+      .set('If-None-Match', `"other", ${etag}`)
+    expect(multiple.status).toBe(304)
+
+    const wildcard = await request(app)
+      .get('/note.txt')
+      .set('If-None-Match', '*')
+    expect(wildcard.status).toBe(304)
+  })
 })
