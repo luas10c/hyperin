@@ -204,14 +204,12 @@ export async function parseMultipart(
 
     const needed = buffer.length + chunk.length
     if (ownsBuffer && buffer.byteOffset + needed <= buffer.buffer.byteLength) {
-      // Safe to write into the owned backing ArrayBuffer without reallocating
       const expanded = Buffer.from(buffer.buffer, buffer.byteOffset, needed)
       chunk.copy(expanded, buffer.length)
       buffer = expanded
       return
     }
 
-    // Geometric growth keeps repeated small-chunk appends amortized O(n)
     const capacity = Math.max(needed, Math.max(4096, buffer.length * 2))
     const grown = Buffer.allocUnsafe(capacity)
     buffer.copy(grown, 0)
@@ -370,7 +368,6 @@ export async function parseMultipart(
       const mimetype = headers['content-type'] || 'application/octet-stream'
       // Sanitize and normalize the incoming filename to prevent path traversal
       const rawFilename = filename
-      // Keep only the basename and replace unsafe characters with underscores
       const sanitized = basename(rawFilename).replace(/[^\w.-]/g, '_')
       // istanbul ignore next -- defensive guard
       const resolvedFilename = sanitized || 'unnamed'

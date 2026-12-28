@@ -281,8 +281,6 @@ export class Request<
   }
 
   get ipAddress(): string {
-    // Peek at `_locals` directly to avoid allocating a locals bag
-    // when nobody set one (the common case when trust proxy is disabled).
     const locals = this._locals as
       | { trustedClientIp?: string }
       | undefined

@@ -124,8 +124,6 @@ function endWithStringBody(
     return endWithoutBody(response)
   }
 
-  // Use a single writeHead call when compression middleware is not intercepting
-  // `response.end` and no explicit Content-Type header was already set.
   if (!response._compress && !response._hasContentType) {
     response.writeHead(response.statusCode, {
       'Content-Type': contentType,

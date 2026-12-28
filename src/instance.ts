@@ -1156,8 +1156,6 @@ class Hyperin {
       )
     })
 
-    // Mark the socket as busy while a request is in flight so shutdown()
-    // knows not to destroy it before the response finishes.
     server.on(
       'request',
       (request: IncomingMessage, response: ServerResponse) => {
@@ -1499,7 +1497,6 @@ class Hyperin {
     this.#drainTarget = this.#requestContext.getStore() ? 1 : 0
     let closePromise: Promise<void> | null = null
 
-    // Step 1 — stop accepting new TCP connections
     if (this.#server?.listening) {
       closePromise = new Promise<void>((resolve, reject) => {
         this.#server?.close((error?: Error) => {
@@ -1516,12 +1513,8 @@ class Hyperin {
 
     const connectionCloser = this.#server as ServerConnectionCloser | null
 
-    // Step 2 — destroy sockets that are idle (no request in flight).
-    // Sockets currently serving a request are left open; they'll be
-    // cleaned up naturally when their response 'close' event fires.
     connectionCloser?.closeIdleConnections()
 
-    // Step 3 — wait for in-flight requests to drain, with a hard timeout
     if (this.#activeRequests > this.#drainTarget) {
       let timeoutTimer: NodeJS.Timeout | undefined
 
@@ -1537,7 +1530,6 @@ class Hyperin {
         }),
         new Promise<void>((resolve) => {
           timeoutTimer = setTimeout(() => {
-            // Timeout exceeded — destroy whatever sockets are left
             this.#destroyOpenSockets()
             resolve()
           }, timeout)
@@ -1553,7 +1545,6 @@ class Hyperin {
       this.#drainResolve = null
     }
 
-    // Step 4 — run the appropriate callback
     if (this.#activeRequests > this.#drainTarget && options.onTimeout) {
       await options.onTimeout()
     } else if (options.onShutdown) {
@@ -1731,10 +1722,6 @@ type RouteMethodName =
 export function hyperin(): Application {
   const core = new Hyperin()
 
-  // Create the http.Server immediately with the custom classes.
-  // This is necessary so that supertest(app) receives a real Server
-  // and uses the proper Request/Response implementations, instead of
-  // creating a generic http.createServer internally.
   const server = createHyperinServer()
   core.attachServer(server)
 
@@ -1772,8 +1759,6 @@ export function hyperin(): Application {
     return app
   }
 
-  // The app is the server itself — thus supertest(app) works directly.
-  // Métodos de rota e middleware são adicionados via Object.assign.
   const app = Object.assign(server, {
     use,
     disable: (setting: AppSetting) => {
@@ -1808,7 +1793,6 @@ export function hyperin(): Application {
     handler: core.handler
   }) as unknown as Application
 
-  // listen() optionally accepts the hostname, preserving the original signature.
   const serverListen = server.listen.bind(server)
 
   Object.assign(app, {
@@ -1838,7 +1822,5 @@ export function hyperin(): Application {
 }
 
 export default hyperin
-
-// ─── Internal exports for testing ──────────────────────────────────────────
 
 /** @internal */ export { parseRequestTarget }

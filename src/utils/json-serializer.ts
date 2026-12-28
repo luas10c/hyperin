@@ -236,8 +236,6 @@ export function compileJsonSerializer(schema: unknown): JsonSerializer | null {
   const { type } = resolvePrimaryType(schema)
   if (type !== 'object' && type !== 'array') return null
 
-  // Ultra-fast single-expression path when every property on the root object
-  // is required and has a primitive/array type (matches fast-json-stringify).
   if (
     type === 'object'
     && schema.properties

@@ -117,8 +117,6 @@ export interface UrlencodedOptions extends BodyParserOptions {
   parameterLimit?: number
 }
 
-// ── helpers internos ──────────────────────────────────────────
-
 /** Extracts the charset from Content-Type, e.g. 'utf-8', 'iso-8859-1' */
 function indexOfCharset(contentType: string): number {
   return contentType.toLowerCase().indexOf('charset=')
@@ -146,7 +144,6 @@ function getCharset(contentType: string, fallback: string): string {
   }
 
   const raw = contentType.slice(start, end).toLowerCase()
-  // Normaliza aliases do latin1
   if (raw === 'iso-8859-1' || raw === 'iso8859-1' || raw === 'latin1')
     return 'latin1'
   return raw

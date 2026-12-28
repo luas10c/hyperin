@@ -125,9 +125,6 @@ function isErrorMiddleware(fn: Handler | ErrorMiddleware): boolean {
   const cached = errorMwCache.get(fn)
   if (cached !== undefined) return cached
 
-  // Fallback: detect error middleware by source code introspection.
-  // This is fragile with minification but provides backward compatibility.
-  // Prefer using ERROR_MIDDLEWARE_SYMBOL for reliable detection.
   const src = getSourceScanWindow(fn)
   if (!src.includes('error')) {
     errorMwCache.set(fn, false)
@@ -278,7 +275,6 @@ export class RadixRouter {
     node.isEnd = true
     node.handlers.set(method, record)
 
-    // Fast-path registration for trailing single-param GET routes like /users/:id
     if (
       method === 'GET'
       && !hasWildcard
@@ -338,7 +334,6 @@ export class RadixRouter {
       return staticMatch
     }
 
-    // HEAD → GET fallback for static routes (auto-handles HEAD for any GET route)
     if (method === 'HEAD') {
       const getMatch = this.staticGetRoutes.get(path)
       if (getMatch) {
