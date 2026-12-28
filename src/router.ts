@@ -304,6 +304,11 @@ export class RadixRouter {
   }
 
   match(method: string, path: string): MatchResult | null {
+    if (method === 'GET') {
+      const directMatch = this.staticGetRoutes.get(path)
+      if (directMatch) return directMatch
+    }
+
     path = normalizeRoutePath(path)
 
     if (method === 'GET') {

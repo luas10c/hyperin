@@ -26,10 +26,12 @@ describe('Response', () => {
 
     response.send({ ok: true })
 
-    expect(writeHead).toHaveBeenCalledWith(200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Content-Length': Buffer.byteLength(JSON.stringify({ ok: true }))
-    })
+    expect(writeHead).toHaveBeenCalledWith(200, [
+      'Content-Type',
+      'application/json; charset=utf-8',
+      'Content-Length',
+      Buffer.byteLength(JSON.stringify({ ok: true }))
+    ])
     expect(end).toHaveBeenCalledWith(JSON.stringify({ ok: true }))
   })
 
@@ -38,10 +40,12 @@ describe('Response', () => {
 
     response.text('olá')
 
-    expect(writeHead).toHaveBeenCalledWith(200, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Length': Buffer.byteLength('olá', 'utf8')
-    })
+    expect(writeHead).toHaveBeenCalledWith(200, [
+      'Content-Type',
+      'text/plain; charset=utf-8',
+      'Content-Length',
+      Buffer.byteLength('olá', 'utf8')
+    ])
   })
 
   it('cookie appends multiple set-cookie headers and clearCookie expires values', () => {
@@ -102,10 +106,12 @@ describe('Response', () => {
 
     expect(end).toHaveBeenCalledTimes(1)
     expect(end).toHaveBeenCalledWith('first')
-    expect(writeHead).toHaveBeenCalledWith(200, {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Content-Length': 5
-    })
+    expect(writeHead).toHaveBeenCalledWith(200, [
+      'Content-Type',
+      'text/plain; charset=utf-8',
+      'Content-Length',
+      5
+    ])
   })
 
   it('preserves a custom content-type set with header before send', () => {
@@ -189,9 +195,7 @@ describe('Response', () => {
     expect(response.statusCode).toBe(500)
     expect(writeHead).toHaveBeenCalledWith(
       500,
-      expect.objectContaining({
-        'Content-Type': 'application/json; charset=utf-8'
-      })
+      expect.arrayContaining(['Content-Type', 'application/json; charset=utf-8'])
     )
     const body = JSON.parse(end.mock.calls[0][0] as string)
     expect(body).toEqual({

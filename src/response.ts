@@ -115,6 +115,13 @@ function endWithoutBody(response: Response): Response {
   return response
 }
 
+const WRITE_HEAD_PAIR: [string, string, string, number] = [
+  'Content-Type',
+  '',
+  'Content-Length',
+  0
+]
+
 function endWithStringBody(
   response: Response,
   contentType: string,
@@ -125,10 +132,9 @@ function endWithStringBody(
   }
 
   if (!response._compress && !response._hasContentType) {
-    response.writeHead(response.statusCode, {
-      'Content-Type': contentType,
-      'Content-Length': byteLength(value)
-    })
+    WRITE_HEAD_PAIR[1] = contentType
+    WRITE_HEAD_PAIR[3] = byteLength(value)
+    response.writeHead(response.statusCode, WRITE_HEAD_PAIR)
     response.end(value)
     response._sent = true
     return response
@@ -267,7 +273,7 @@ export class Response extends ServerResponse<Request> {
   }
 
   json<T extends object>(obj: T): this {
-    if (this.sent) return this
+    if (this._sent) return this
 
     let serialized: string
     try {
@@ -289,12 +295,12 @@ export class Response extends ServerResponse<Request> {
   }
 
   text(value: string): this {
-    if (this.sent) return this
+    if (this._sent) return this
     return endWithStringBody(this, 'text/plain; charset=utf-8', value) as this
   }
 
   html(value: string): this {
-    if (this.sent) return this
+    if (this._sent) return this
     return endWithStringBody(this, 'text/html; charset=utf-8', value) as this
   }
 
