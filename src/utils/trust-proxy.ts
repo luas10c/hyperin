@@ -28,17 +28,17 @@ export type TrustProxyFunction = (
  * - `string[]`: trust exact IPs or CIDR ranges
  * - `function`: decide per request from the immediate peer address
  */
-export type TrustProxySetting
-  = | boolean
-    | number
-    | readonly string[]
-    | TrustProxyFunction
+export type TrustProxySetting =
+  | boolean
+  | number
+  | readonly string[]
+  | TrustProxyFunction
 
 type ParsedIp = { version: 4 | 6, bytes: Uint8Array }
 
-type TrustedEntry
-  = | { type: 'exact', address: string }
-    | { type: 'cidr', version: 4 | 6, bytes: Uint8Array, prefix: number }
+type TrustedEntry =
+  | { type: 'exact', address: string }
+  | { type: 'cidr', version: 4 | 6, bytes: Uint8Array, prefix: number }
 
 export type CompiledTrustProxy = {
   setting: TrustProxySetting
@@ -95,8 +95,9 @@ function expandIpv6Token(token: string): number[] | null {
 }
 
 function parseIpv6(address: string): Uint8Array | null {
-  const [headSource, tailSource] = address.split('::')
-  if (address.split('::').length > 2) return null
+  const split = address.split('::')
+  if (split.length > 2) return null
+  const [headSource, tailSource] = split
 
   const headTokens = headSource ? headSource.split(':').filter(Boolean) : []
   const tailTokens = tailSource ? tailSource.split(':').filter(Boolean) : []

@@ -1,10 +1,10 @@
-export type LoggerLevel
-  = | 'trace'
-    | 'debug'
-    | 'info'
-    | 'warn'
-    | 'error'
-    | 'fatal'
+export type LoggerLevel =
+  | 'trace'
+  | 'debug'
+  | 'info'
+  | 'warn'
+  | 'error'
+  | 'fatal'
 
 const LOGGER_LEVEL_VALUES: Record<LoggerLevel, number> = {
   trace: 0,
@@ -114,9 +114,20 @@ function emit(context: LoggerTransportContext, state: LoggerState): void {
   if (!isLevelEnabled(event.level, state.minimumLevel)) return
 
   for (const transport of state.transports) {
-    Promise.resolve(transport(context)).catch((error: unknown) => {
+    try {
+      const result = transport(context)
+      if (
+        result !== null
+        && typeof result === 'object'
+        && typeof result.then === 'function'
+      ) {
+        result.catch((error: unknown) => {
+          state.onError?.(error, event)
+        })
+      }
+    } catch (error) {
       state.onError?.(error, event)
-    })
+    }
   }
 }
 
