@@ -1322,10 +1322,7 @@ class Hyperin {
 
       let result: unknown
       try {
-        result = this.#requestContext.run(
-          ACTIVE_REQUEST_CONTEXT,
-          () => fastHandler(fastContext)
-        )
+        result = fastHandler(fastContext)
       } catch (err) {
         return errorPromise
           ?? this.#runErrorMiddlewares(err as Error, request, response)
