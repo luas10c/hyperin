@@ -15,50 +15,36 @@ export type RequestBody =
   | string
   | undefined
 
-type RequestState<TQuery extends RequestQuery = RequestQuery> = {
-  parsedUrl: URL | null
-  path: string | null
-  query: TQuery | null
-  rawQuery: string | null
-  abortController: AbortController | null
-  abortListening: boolean
-  abortReason?: unknown
-  params?: RequestParams
-  body?: unknown
-  files?: RequestFiles
-  cookies?: Record<string, string>
-  signedCookies?: Record<string, string>
-  locals?: Record<string, unknown>
+type RequestWithFields = IncomingMessage & {
+  _hyperinParsedUrl?: URL | null
+  _hyperinPath?: string | null
+  _hyperinQuery?: RequestQuery | null
+  _hyperinRawQuery?: string | null
+  _hyperinAbortController?: AbortController | null
+  _hyperinAbortListening?: boolean
+  _hyperinAbortReason?: unknown
+  _hyperinParams?: RequestParams
+  _hyperinBody?: unknown
+  _hyperinFiles?: RequestFiles
+  _hyperinCookies?: Record<string, string>
+  _hyperinSignedCookies?: Record<string, string>
+  _hyperinLocals?: Record<string, unknown>
 }
 
-const requestStateKey = Symbol('hyperin.request.state')
-
-type RequestWithState = object & {
-  [requestStateKey]?: RequestState
-}
-
-function initRequestState<TQuery extends RequestQuery>(
-  request: RequestWithState
-): RequestState<TQuery> {
-  let state = request[requestStateKey] as RequestState<TQuery> | undefined
-  if (!state) {
-    state = {
-      parsedUrl: null,
-      path: null,
-      query: null,
-      rawQuery: null,
-      abortController: null,
-      abortListening: false
-    }
-    request[requestStateKey] = state as RequestState
+function initRequestFields(request: RequestWithFields): void {
+  if (request._hyperinPath === undefined) {
+    request._hyperinParsedUrl = null
+    request._hyperinPath = null
+    request._hyperinQuery = null
+    request._hyperinRawQuery = null
+    request._hyperinAbortController = null
+    request._hyperinAbortListening = false
   }
-
-  return state
 }
 
 export function attachRequestMethods(request: IncomingMessage): Request {
   Object.setPrototypeOf(request, Request.prototype)
-  initRequestState(request)
+  initRequestFields(request)
   return request as Request
 }
 
@@ -145,154 +131,159 @@ export class Request<
     return parsed
   }
 
+  declare _hyperinParsedUrl: URL | null
+  declare _hyperinPath: string | null
+  declare _hyperinQuery: TQuery | null
+  declare _hyperinRawQuery: string | null
+  declare _hyperinAbortController: AbortController | null
+  declare _hyperinAbortListening: boolean
+  declare _hyperinAbortReason?: unknown
+  declare _hyperinParams?: TParams
+  declare _hyperinBody?: TBody
+  declare _hyperinFiles?: TFiles
+  declare _hyperinCookies?: Record<string, string>
+  declare _hyperinSignedCookies?: Record<string, string>
+  declare _hyperinLocals?: Record<string, unknown>
+
   constructor(socket: Socket) {
     super(socket)
-    initRequestState(this)
+    this._hyperinParsedUrl = null
+    this._hyperinPath = null
+    this._hyperinQuery = null
+    this._hyperinRawQuery = null
+    this._hyperinAbortController = null
+    this._hyperinAbortListening = false
   }
 
   /** Parsed route params e.g. /users/:id -> req.params.id */
   get params(): TParams {
-    const state = initRequestState(this)
-    return (state.params ??= {}) as TParams
+    return (this._hyperinParams ??= {} as TParams)
   }
 
   set params(value: TParams) {
-    initRequestState(this).params = value
+    this._hyperinParams = value
   }
 
   /** Parsed body (requires json middleware) */
   get body(): TBody {
-    return initRequestState(this).body as TBody
+    return this._hyperinBody as TBody
   }
 
   set body(value: TBody) {
-    initRequestState(this).body = value
+    this._hyperinBody = value
   }
 
   /** Uploaded files (requires multipart middleware) */
   get files(): TFiles {
-    const state = initRequestState(this)
-    return (state.files ??= {}) as TFiles
+    return (this._hyperinFiles ??= {} as TFiles)
   }
 
   set files(value: TFiles) {
-    initRequestState(this).files = value
+    this._hyperinFiles = value
   }
 
   /** Parsed cookies (requires cookies middleware) */
   get cookies(): Record<string, string> {
-    const state = initRequestState(this)
-    return (state.cookies ??= {})
+    return (this._hyperinCookies ??= {})
   }
 
   set cookies(value: Record<string, string>) {
-    initRequestState(this).cookies = value
+    this._hyperinCookies = value
   }
 
   /** Parsed and verified signed cookies (requires cookies middleware) */
   get signedCookies(): Record<string, string> {
-    const state = initRequestState(this)
-    return (state.signedCookies ??= {})
+    return (this._hyperinSignedCookies ??= {})
   }
 
   set signedCookies(value: Record<string, string>) {
-    initRequestState(this).signedCookies = value
+    this._hyperinSignedCookies = value
   }
 
   /** Custom state bag for middleware communication */
   get locals(): Record<string, unknown> {
-    const state = initRequestState(this)
-    return (state.locals ??= {})
+    return (this._hyperinLocals ??= {})
   }
 
   set locals(value: Record<string, unknown>) {
-    initRequestState(this).locals = value
+    this._hyperinLocals = value
   }
 
   get parsedUrl(): URL {
-    const state = initRequestState(this)
-    if (!state.parsedUrl) {
-      state.parsedUrl = new URL(
+    if (!this._hyperinParsedUrl) {
+      this._hyperinParsedUrl = new URL(
         this.url || '/',
         `http://${this.headers.host || 'localhost'}`
       )
     }
-    return state.parsedUrl
+    return this._hyperinParsedUrl
   }
 
   get abortSignal(): AbortSignal {
-    const state = initRequestState(this)
-    if (!state.abortController) {
-      state.abortController = new AbortController()
-      if (state.abortReason !== undefined) {
-        state.abortController.abort(state.abortReason)
+    if (!this._hyperinAbortController) {
+      this._hyperinAbortController = new AbortController()
+      if (this._hyperinAbortReason !== undefined) {
+        this._hyperinAbortController.abort(this._hyperinAbortReason)
       }
     }
 
-    if (!state.abortListening) {
-      state.abortListening = true
+    if (!this._hyperinAbortListening) {
+      this._hyperinAbortListening = true
       this.once('aborted', () => {
         this.abort(new Error('Request aborted'))
       })
     }
 
-    return state.abortController.signal
+    return this._hyperinAbortController.signal
   }
 
   abort(reason?: unknown): void {
-    const state = initRequestState(this)
-    state.abortReason = reason
-    if (state.abortController && !state.abortController.signal.aborted) {
-      state.abortController.abort(reason)
+    this._hyperinAbortReason = reason
+    if (this._hyperinAbortController && !this._hyperinAbortController.signal.aborted) {
+      this._hyperinAbortController.abort(reason)
     }
   }
 
   get query(): TQuery {
-    const state = initRequestState<TQuery>(this)
-    if (state.query === null) {
-      state.query = (
-        state.rawQuery ? Request.#parseQueryString(state.rawQuery) : {}
+    if (this._hyperinQuery == null) {
+      this._hyperinQuery = (
+        this._hyperinRawQuery ? Request.#parseQueryString(this._hyperinRawQuery) : {}
       ) as TQuery
     }
 
-    return state.query
+    return this._hyperinQuery
   }
 
   set query(value: TQuery) {
-    const state = initRequestState<TQuery>(this)
-    state.query = value
-    state.rawQuery = null
+    this._hyperinQuery = value
+    this._hyperinRawQuery = null
   }
 
   setParsedTarget(path: string | null, rawQuery: string | null): void {
-    const state = initRequestState(this)
-    state.path = path
-    state.query = null
-    state.rawQuery = rawQuery
+    this._hyperinPath = path
+    this._hyperinQuery = null
+    this._hyperinRawQuery = rawQuery
   }
 
   resetParsedUrl(): void {
-    const state = initRequestState(this)
-    state.parsedUrl = null
-    state.path = null
-    state.query = null
-    state.rawQuery = null
+    this._hyperinParsedUrl = null
+    this._hyperinPath = null
+    this._hyperinQuery = null
+    this._hyperinRawQuery = null
   }
 
   get path(): string {
-    const state = initRequestState(this)
-    if (state.path === null) {
-      state.path = Request.#extractPathname(this.url || '/')
+    if (this._hyperinPath == null) {
+      this._hyperinPath = Request.#extractPathname(this.url || '/')
     }
 
-    return state.path
+    return this._hyperinPath
   }
 
   get ipAddress(): string {
-    // Peek at state without going through the `locals` getter, which would
-    // allocate a locals bag even when nobody set one (the common case when
-    // trust proxy is disabled and dispatch stored nothing).
-    const locals = initRequestState(this).locals as
+    // Peek at `_hyperinLocals` directly to avoid allocating a locals bag
+    // when nobody set one (the common case when trust proxy is disabled).
+    const locals = this._hyperinLocals as
       | { trustedClientIp?: string }
       | undefined
 
