@@ -67,11 +67,6 @@ export interface MatchResult {
 
 export const EMPTY_PARAMS: Record<string, string> = {}
 
-interface DynamicMatch {
-  node: TrieNode
-  params: Record<string, string>
-}
-
 function forEachPathSegment(
   path: string,
   callback: (segment: string) => void
@@ -152,9 +147,15 @@ function normalizeRoutePath(path: string): string {
   return path || '/'
 }
 
+interface SingleParamRoute {
+  paramName: string
+  record: RouteRecord
+}
+
 export class RadixRouter {
   private readonly root: TrieNode = createNode()
   private readonly staticGetRoutes = new Map<string, MatchResult>()
+  private readonly singleParamGetRoutes = new Map<string, SingleParamRoute>()
   private readonly staticRoutes = new Map<
     HttpMethod,
     Map<string, MatchResult>
@@ -164,6 +165,7 @@ export class RadixRouter {
   private readonly _errorMiddlewares: ErrorMiddleware[] = []
   private readonly _routes: [HttpMethod, string, Handler[]][] = []
   private hasDynamicRoutes = false
+  private hasWildcardRoutes = false
 
   get routes(): [HttpMethod, string, Handler[]][] {
     return this._routes
@@ -221,11 +223,25 @@ export class RadixRouter {
 
     this.hasDynamicRoutes = true
 
+    const record: RouteRecord = {
+      handlers,
+      middlewares: middlewaresSnapshot,
+      fastHandler:
+        middlewaresSnapshot.length === 0 && handlers.length === 1
+          ? handlers[0]!
+          : null
+    }
+
     let node = this.root
+    let paramCount = 0
+    let hasWildcard = false
+    let singleParamName = ''
 
     forEachPathSegment(path, (segment) => {
       if (segment.startsWith(':')) {
         const paramName = segment.slice(1)
+        paramCount++
+        singleParamName = paramName
         if (!node.paramChild) {
           node.paramChild = createNode()
           node.paramChild.paramName = paramName
@@ -236,6 +252,8 @@ export class RadixRouter {
         }
         node = node.paramChild
       } else if (segment === '*') {
+        hasWildcard = true
+        this.hasWildcardRoutes = true
         if (!node.wildcardChild) {
           node.wildcardChild = createNode()
         }
@@ -249,14 +267,28 @@ export class RadixRouter {
     })
 
     node.isEnd = true
-    node.handlers.set(method, {
-      handlers,
-      middlewares: middlewaresSnapshot,
-      fastHandler:
-        middlewaresSnapshot.length === 0 && handlers.length === 1
-          ? handlers[0]!
-          : null
-    })
+    node.handlers.set(method, record)
+
+    // Fast-path registration for trailing single-param GET routes like /users/:id
+    if (
+      method === 'GET'
+      && !hasWildcard
+      && paramCount === 1
+      && !this.hasWildcardRoutes
+    ) {
+      const lastSlash = path.lastIndexOf('/')
+      if (
+        lastSlash >= 0
+        && path.charCodeAt(lastSlash + 1) === 58
+        && path.indexOf(':') === lastSlash + 1
+      ) {
+        const prefix = path.slice(0, lastSlash + 1)
+        this.singleParamGetRoutes.set(prefix, {
+          paramName: singleParamName,
+          record
+        })
+      }
+    }
   }
 
   match(method: string, path: string): MatchResult | null {
@@ -265,6 +297,25 @@ export class RadixRouter {
     if (method === 'GET') {
       const getMatch = this.staticGetRoutes.get(path)
       if (getMatch) return getMatch
+
+      if (this.singleParamGetRoutes.size > 0 && path.indexOf('//') === -1) {
+        const lastSlash = path.lastIndexOf('/')
+        if (lastSlash >= 0 && lastSlash + 1 < path.length) {
+          const singleMatch = this.singleParamGetRoutes.get(
+            path.slice(0, lastSlash + 1)
+          )
+          if (singleMatch) {
+            const { record, paramName } = singleMatch
+            return {
+              handlers: record.handlers,
+              middlewares: record.middlewares,
+              params: { [paramName]: path.slice(lastSlash + 1) },
+              matched: true,
+              fastHandler: record.fastHandler
+            }
+          }
+        }
+      }
     }
 
     const staticMatch
@@ -297,20 +348,9 @@ export class RadixRouter {
       return null
     }
 
-    const dynamicMatch = this.#traverse(method, path)
-
-    const routeRecord = dynamicMatch
-      ? this.#getNodeRoute(dynamicMatch.node, method)
-      : null
-
-    if (dynamicMatch && routeRecord) {
-      return {
-        handlers: routeRecord.handlers,
-        middlewares: routeRecord.middlewares,
-        params: dynamicMatch.params,
-        matched: true,
-        fastHandler: routeRecord.fastHandler
-      }
+    const dynamicResult = this.#traverse(method, path)
+    if (dynamicResult) {
+      return dynamicResult
     }
 
     if (this.middlewares.length > 0) {
@@ -338,78 +378,90 @@ export class RadixRouter {
     )
   }
 
-  #traverse(method: string, path: string): DynamicMatch | null {
-    // Recursive descent with a single mutable params record: exact child
-    // first, then param, then wildcard, backtracking into the next branch
-    // on failure and restoring any overwritten param value. This allocates
-    // no per-segment state objects, stack entries or param link nodes --
-    // only the params record itself (created on the first param branch).
-    // Depth is bounded by the segment count of the URL.
+  #traverse(method: string, path: string): MatchResult | null {
     let params: Record<string, string> | null = null
+    let matchedRecord: RouteRecord | null = null
+    const len = path.length
 
-    const restoreParam = (
-      name: string,
-      hadPrevious: boolean,
-      previous: string | undefined
-    ): void => {
-      if (params === null) return
-      if (hadPrevious) {
-        params[name] = previous!
-      } else {
-        delete params[name]
-      }
-    }
-
-    const visit = (node: TrieNode, index: number): TrieNode | null => {
+    const visit = (node: TrieNode, index: number): boolean => {
       let start = index
-      while (start < path.length && path.charCodeAt(start) === 47) start++
+      while (start < len && path.charCodeAt(start) === 47) start++
 
-      if (start >= path.length) {
-        return this.#getNodeRoute(node, method) ? node : null
+      if (start >= len) {
+        const record = this.#getNodeRoute(node, method)
+        if (record) {
+          matchedRecord = record
+          return true
+        }
+        return false
       }
 
-      let end = start + 1
-      while (end < path.length && path.charCodeAt(end) !== 47) end++
-
+      const nextSlash = path.indexOf('/', start)
+      const end = nextSlash === -1 ? len : nextSlash
       const segment = path.slice(start, end)
 
       const exactChild = node.children.get(segment)
-      if (exactChild) {
-        const hit = visit(exactChild, end)
-        if (hit) return hit
+      if (exactChild && visit(exactChild, end)) {
+        return true
       }
 
-      if (node.paramChild) {
-        params ??= {}
-        const name = node.paramChild.paramName!
-        const hadPrevious = Object.hasOwn(params, name)
-        const previous = params[name]
-        params[name] = segment
-        const hit = visit(node.paramChild, end)
-        if (hit) return hit
-        restoreParam(name, hadPrevious, previous)
+      const paramChild = node.paramChild
+      if (paramChild) {
+        const name = paramChild.paramName!
+        if (params === null) {
+          params = { [name]: segment }
+          if (visit(paramChild, end)) return true
+          params = null
+        } else {
+          const hadPrevious = Object.hasOwn(params, name)
+          const previous = params[name]
+          params[name] = segment
+          if (visit(paramChild, end)) return true
+          if (hadPrevious) {
+            params[name] = previous!
+          } else {
+            delete params[name]
+          }
+        }
       }
 
-      if (node.wildcardChild) {
-        let wildcardEnd = path.length
+      const wildcardChild = node.wildcardChild
+      if (wildcardChild) {
+        let wildcardEnd = len
         while (wildcardEnd > start && path.charCodeAt(wildcardEnd - 1) === 47) {
           // istanbul ignore next -- normalization strips trailing slashes
           wildcardEnd--
         }
 
-        params ??= {}
-        const hadPrevious = Object.hasOwn(params, '*')
-        const previous = params['*']
-        params['*'] = path.slice(start, wildcardEnd)
-        const hit = visit(node.wildcardChild, path.length)
-        if (hit) return hit
-        restoreParam('*', hadPrevious, previous)
+        const value = path.slice(start, wildcardEnd)
+        if (params === null) {
+          params = { '*': value }
+          if (visit(wildcardChild, len)) return true
+          params = null
+        } else {
+          const hadPrevious = Object.hasOwn(params, '*')
+          const previous = params['*']
+          params['*'] = value
+          if (visit(wildcardChild, len)) return true
+          if (hadPrevious) {
+            params['*'] = previous!
+          } else {
+            delete params['*']
+          }
+        }
       }
 
-      return null
+      return false
     }
 
-    const node = visit(this.root, 0)
-    return node ? { node, params: params ?? {} } : null
+    if (!visit(this.root, 0) || !matchedRecord) return null
+    const record = matchedRecord as RouteRecord
+    return {
+      handlers: record.handlers,
+      middlewares: record.middlewares,
+      params: params ?? EMPTY_PARAMS,
+      matched: true,
+      fastHandler: record.fastHandler
+    }
   }
 }
