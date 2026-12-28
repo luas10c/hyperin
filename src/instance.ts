@@ -1384,11 +1384,11 @@ class Hyperin {
         }
 
         const nextResult = dispatchNext()
-        const nextPromise = isPromiseLike(nextResult)
-          ? nextResult
-          : Promise.resolve()
-        handlerNextPromise = nextPromise
-        return nextPromise
+        if (isPromiseLike(nextResult)) {
+          handlerNextPromise = nextResult
+          return nextResult
+        }
+        return undefined as unknown as Promise<void>
       }
 
       let result: unknown
