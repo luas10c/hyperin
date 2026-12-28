@@ -1183,6 +1183,13 @@ class Hyperin {
     this.#websocketsHub = hub
   }
 
+  #finishActiveRequest(): void {
+    this.#activeRequests--
+    if (this.#shuttingDown && this.#activeRequests <= this.#drainTarget) {
+      this.#drainResolve?.()
+    }
+  }
+
   #dispatch(
     rawRequest: IncomingMessage,
     rawResponse: ServerResponse
@@ -1195,13 +1202,6 @@ class Hyperin {
     }
 
     this.#activeRequests++
-    const finalizeRequest = () => {
-      this.#activeRequests--
-      if (this.#shuttingDown && this.#activeRequests <= this.#drainTarget) {
-        this.#drainResolve?.()
-      }
-    }
-    rawResponse.once('close', finalizeRequest)
 
     const request = rawRequest instanceof Request
       ? (rawRequest as Request)
@@ -1210,11 +1210,20 @@ class Hyperin {
       ? (rawResponse as Response)
       : attachResponseMethods(rawResponse)
 
-    if (this.#trustProxyEnabled !== false) {
-      return this.#resolveTrustProxyAndDispatch(request, response)
+    const result = this.#trustProxyEnabled !== false
+      ? this.#resolveTrustProxyAndDispatch(request, response)
+      : this.#continueDispatch(request, response)
+
+    if (!isPromiseLike(result) && (response.writableEnded || response._hyperinSent)) {
+      this.#finishActiveRequest()
+      return
     }
 
-    return this.#continueDispatch(request, response)
+    rawResponse.once('close', () => {
+      this.#finishActiveRequest()
+    })
+
+    return result
   }
 
   async #resolveTrustProxyAndDispatch(
@@ -1313,7 +1322,10 @@ class Hyperin {
 
       let result: unknown
       try {
-        result = fastHandler(fastContext)
+        result = this.#requestContext.run(
+          ACTIVE_REQUEST_CONTEXT,
+          () => fastHandler(fastContext)
+        )
       } catch (err) {
         return errorPromise
           ?? this.#runErrorMiddlewares(err as Error, request, response)
