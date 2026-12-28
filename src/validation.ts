@@ -21,9 +21,9 @@ import { isObjectRecord } from '#/utils/guards'
 type SchemaInput = StandardSchemaV1 | unknown
 type RequestSource = 'body' | 'params' | 'query'
 type RequestData = Pick<Request, RequestSource>
-type ValidationOutcome
-  = | { ok: true, data?: unknown }
-    | { ok: false, details: unknown }
+type ValidationOutcome =
+  | { ok: true, data?: unknown }
+  | { ok: false, details: unknown }
 
 type ValidateBodyRefinement<TBody> = { body: TBody }
 type ValidateParamsRefinement<TParams extends Record<string, unknown>> = {
@@ -53,8 +53,7 @@ function isSchemaFieldMap(
   return (
     isObjectRecord(schema)
     && Object.values(schema).every((fieldSchema) =>
-      isStandardSchemaLike(fieldSchema)
-    )
+      isStandardSchemaLike(fieldSchema))
   )
 }
 
@@ -88,6 +87,14 @@ function normalizeValidationErrors(details: unknown): unknown[] {
   return Array.isArray(details) ? details : [details]
 }
 
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null
+    && typeof value === 'object'
+    && typeof (value as { then?: unknown }).then === 'function'
+  )
+}
+
 function createPreparedValidator(
   source: RequestSource,
   schema: SchemaInput
@@ -95,12 +102,17 @@ function createPreparedValidator(
   if (isStandardSchemaLike(schema)) {
     return {
       source,
-      run: async (data: unknown): Promise<ValidationOutcome> =>
-        normalizeStandardResult(await schema['~standard'].validate(data))
+      run: async (data: unknown): Promise<ValidationOutcome> => {
+        const result = schema['~standard'].validate(data)
+        return normalizeStandardResult(
+          isPromiseLike(result) ? await result : result
+        )
+      }
     }
   }
 
   if (isSchemaFieldMap(schema)) {
+    const entries = Object.entries(schema)
     return {
       source,
       run: async (data: unknown): Promise<ValidationOutcome> => {
@@ -111,8 +123,10 @@ function createPreparedValidator(
         const output: Record<string, unknown> = {}
         const issues: unknown[] = []
 
-        for (const [key, fieldSchema] of Object.entries(schema)) {
-          const result = await fieldSchema['~standard'].validate(data[key])
+        for (let i = 0; i < entries.length; i++) {
+          const [key, fieldSchema] = entries[i]!
+          const rawResult = fieldSchema['~standard'].validate(data[key])
+          const result = isPromiseLike(rawResult) ? await rawResult : rawResult
 
           if (Array.isArray(result.issues)) {
             issues.push(...result.issues)
