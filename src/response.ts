@@ -53,12 +53,8 @@ type ResponseWithSent = ServerResponse & {
  * through a symbol on every access — `sent` is read and written on every
  * response. */
 function initSentFlag(response: ResponseWithSent): void {
-  if (!('_hyperinSent' in response)) {
-    Object.defineProperty(response, '_hyperinSent', {
-      value: false,
-      writable: true,
-      configurable: true
-    })
+  if (response._hyperinSent === undefined) {
+    response._hyperinSent = false
   }
 }
 
@@ -214,7 +210,7 @@ export class Response extends ServerResponse<Request> {
 
   constructor(request: Request) {
     super(request)
-    initSentFlag(this)
+    this._hyperinSent = false
   }
 
   get sent(): boolean {
