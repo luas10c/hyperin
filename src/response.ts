@@ -47,15 +47,22 @@ type CookieTuple = [name: string, value: string, options?: CookieOptions]
 
 type ResponseWithSent = ServerResponse & {
   _sent?: boolean
+  _hasContentType?: boolean
 }
 
-/** Direct boolean flag (non-enumerable) instead of a state object reached
- * through a symbol on every access — `sent` is read and written on every
- * response. */
+/** Direct boolean flag instead of a state object reached through a symbol on
+ * every access — `_sent` is read and written on every response. */
 function initSentFlag(response: ResponseWithSent): void {
   if (response._sent === undefined) {
     response._sent = false
+    response._hasContentType = false
   }
+}
+
+function isContentTypeHeader(name: string): boolean {
+  if (name.length !== 12) return false
+  const first = name.charCodeAt(0)
+  return (first === 67 || first === 99) && name.toLowerCase() === 'content-type'
 }
 
 export function attachResponseMethods(response: ServerResponse): Response {
@@ -86,6 +93,7 @@ function resolveContentType(
   response: Response,
   fallback: string
 ): number | string | readonly string[] {
+  if (!response._hasContentType) return fallback
   return response.getHeader('Content-Type') ?? fallback
 }
 
@@ -207,10 +215,30 @@ function validateCookieOptions(options: CookieOptions): {
 export class Response extends ServerResponse<Request> {
   /** @internal Direct sent flag; see `initSentFlag`. */
   declare _sent: boolean
+  /** @internal Tracks whether Content-Type has been set explicitly. */
+  declare _hasContentType: boolean
 
   constructor(request: Request) {
     super(request)
     this._sent = false
+    this._hasContentType = false
+  }
+
+  override setHeader(
+    name: string,
+    value: number | string | readonly string[]
+  ): this {
+    if (isContentTypeHeader(name)) {
+      this._hasContentType = true
+    }
+    return super.setHeader(name, value)
+  }
+
+  override removeHeader(name: string): void {
+    if (isContentTypeHeader(name)) {
+      this._hasContentType = false
+    }
+    super.removeHeader(name)
   }
 
   get sent(): boolean {
