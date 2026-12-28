@@ -3,7 +3,7 @@ import {
   type IncomingMessage,
   type Server as HttpServer
 } from 'node:http'
-import type { AddressInfo, Socket as NetSocket } from 'node:net'
+import type { Socket as NetSocket } from 'node:net'
 import type { Duplex } from 'node:stream'
 
 import {
@@ -352,8 +352,10 @@ export function websockets(
 
     port() {
       if (!dedicatedServer) return null
+      const address = dedicatedServer.address()
+      if (!address || typeof address === 'string') return null
 
-      return (dedicatedServer.address() as AddressInfo).port
+      return address.port
     },
 
     on(event: 'connection', handler: WebSocketHandler): void {

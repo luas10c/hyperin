@@ -85,6 +85,7 @@ export class WebSocket extends EventEmitter {
   #id: string = randomUUID()
   #buffer: Buffer = EMPTY_BUFFER
   #fragments: Buffer[] | null = null
+  #fragmentBytes = 0
   #fragmentOpcode = -1
   #maxPayload: number
   #readyState: number = WS_OPEN
@@ -307,8 +308,21 @@ export class WebSocket extends EventEmitter {
       buffer.copy(payload, 0, dataStart, dataStart + length)
 
       const mask = buffer.subarray(maskStart, dataStart)
-      for (let i = 0; i < length; i++) {
+      const maskWord = (
+        mask[0]! | (mask[1]! << 8) | (mask[2]! << 16) | (mask[3]! << 24)
+      ) >>> 0
+      let i = 0
+      const alignedEnd = length & ~3
+      while (i < alignedEnd) {
+        payload.writeUInt32LE(
+          (payload.readUInt32LE(i) ^ maskWord) >>> 0,
+          i
+        )
+        i += 4
+      }
+      while (i < length) {
         payload[i] = payload[i]! ^ mask[i & 3]!
+        i++
       }
 
       this.#buffer
@@ -336,19 +350,24 @@ export class WebSocket extends EventEmitter {
           return
         }
 
+        this.#fragmentBytes += payload.length
+        if (this.#fragmentBytes > this.#maxPayload) {
+          this.#fragments = null
+          this.#fragmentBytes = 0
+          this.#fragmentOpcode = -1
+          this.#failConnection(1009, 'Message payload too large')
+          return
+        }
+
         this.#fragments!.push(payload)
 
         if (!fin) continue
 
-        const assembled = Buffer.concat(this.#fragments!)
+        const assembled = Buffer.concat(this.#fragments!, this.#fragmentBytes)
         const messageOpcode = this.#fragmentOpcode
         this.#fragments = null
+        this.#fragmentBytes = 0
         this.#fragmentOpcode = -1
-
-        if (assembled.length > this.#maxPayload) {
-          this.#failConnection(1009, 'Message payload too large')
-          return
-        }
 
         if (!this.#deliverMessage(messageOpcode, assembled)) return
         continue
@@ -365,6 +384,7 @@ export class WebSocket extends EventEmitter {
       }
 
       this.#fragmentOpcode = opcode
+      this.#fragmentBytes = payload.length
       this.#fragments = [payload]
     }
   }
