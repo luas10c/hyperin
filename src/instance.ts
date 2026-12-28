@@ -40,6 +40,7 @@ import type {
 } from './types'
 
 const HYPERIN_CORE = Symbol.for('hyperin.core')
+const ACTIVE_REQUEST_CONTEXT = { active: true as const }
 
 export type HttpMethod =
   | 'GET'
@@ -1147,23 +1148,26 @@ class Hyperin {
       'request',
       (request: IncomingMessage, response: ServerResponse) => {
         // istanbul ignore next -- defensive: #dispatch has internal error handling, this outer catch is a safety net
-        this.#dispatch(request, response).catch((err) => {
-          console.error('[listen] uncaught dispatch error:', err)
+        const result = this.#dispatch(request, response)
+        if (isPromiseLike(result)) {
+          result.catch((err) => {
+            console.error('[listen] uncaught dispatch error:', err)
 
-          if (!response.headersSent && !response.writableEnded) {
-            response.statusCode = 500
-            response.setHeader(
-              'Content-Type',
-              'application/json; charset=utf-8'
-            )
-            response.end(
-              JSON.stringify({
-                statusCode: 500,
-                message: 'Internal Server Error'
-              })
-            )
-          }
-        })
+            if (!response.headersSent && !response.writableEnded) {
+              response.statusCode = 500
+              response.setHeader(
+                'Content-Type',
+                'application/json; charset=utf-8'
+              )
+              response.end(
+                JSON.stringify({
+                  statusCode: 500,
+                  message: 'Internal Server Error'
+                })
+              )
+            }
+          })
+        }
       }
     )
 
@@ -1179,10 +1183,10 @@ class Hyperin {
     this.#websocketsHub = hub
   }
 
-  async #dispatch(
+  #dispatch(
     rawRequest: IncomingMessage,
     rawResponse: ServerResponse
-  ): Promise<void> {
+  ): Promise<void> | void {
     if (this.#shuttingDown) {
       rawResponse.setHeader('Connection', 'close')
       rawResponse.statusCode = 503
@@ -1207,31 +1211,50 @@ class Hyperin {
       : attachResponseMethods(rawResponse)
 
     if (this.#trustProxyEnabled !== false) {
-      request.locals.trustProxy = this.#trustProxyEnabled
-      const trustedForwardedHeadersResult
-        = this.#trustProxyResolver.shouldTrustForwardedHeaders(
-          request.socket?.remoteAddress
-        )
-      const trustedForwardedHeaders = isPromiseLike(
-        trustedForwardedHeadersResult
-      )
-        ? await trustedForwardedHeadersResult
-        : trustedForwardedHeadersResult
-      const trustedClientIpResult
-        = this.#trustProxyResolver.resolveTrustedClientIp(
-          request.socket?.remoteAddress,
-          request.headers['x-forwarded-for'],
-          trustedForwardedHeaders
-        )
-      request.locals.trustedClientIp = isPromiseLike(trustedClientIpResult)
-        ? await trustedClientIpResult
-        : trustedClientIpResult
-
-      request.locals.trustedForwardedProtocol = trustedForwardedHeaders
-        ? parseForwardedHeader(request.headers['x-forwarded-proto'])[0]
-        : undefined
+      return this.#resolveTrustProxyAndDispatch(request, response)
     }
 
+    return this.#continueDispatch(request, response)
+  }
+
+  async #resolveTrustProxyAndDispatch(
+    request: Request,
+    response: Response
+  ): Promise<void> {
+    request.locals.trustProxy = this.#trustProxyEnabled
+    const trustedForwardedHeadersResult
+      = this.#trustProxyResolver.shouldTrustForwardedHeaders(
+        request.socket?.remoteAddress
+      )
+    const trustedForwardedHeaders = isPromiseLike(
+      trustedForwardedHeadersResult
+    )
+      ? await trustedForwardedHeadersResult
+      : trustedForwardedHeadersResult
+    const trustedClientIpResult
+      = this.#trustProxyResolver.resolveTrustedClientIp(
+        request.socket?.remoteAddress,
+        request.headers['x-forwarded-for'],
+        trustedForwardedHeaders
+      )
+    request.locals.trustedClientIp = isPromiseLike(trustedClientIpResult)
+      ? await trustedClientIpResult
+      : trustedClientIpResult
+
+    request.locals.trustedForwardedProtocol = trustedForwardedHeaders
+      ? parseForwardedHeader(request.headers['x-forwarded-proto'])[0]
+      : undefined
+
+    const result = this.#continueDispatch(request, response)
+    if (isPromiseLike(result)) {
+      await result
+    }
+  }
+
+  #continueDispatch(
+    request: Request,
+    response: Response
+  ): Promise<void> | void {
     if (this.#xPoweredByEnabled && !response.hasHeader('X-Powered-By')) {
       response.setHeader('X-Powered-By', 'Hyperin')
     }
@@ -1292,16 +1315,12 @@ class Hyperin {
       try {
         result = fastHandler(fastContext)
       } catch (err) {
-        if (errorPromise === null) {
-          await this.#runErrorMiddlewares(err as Error, request, response)
-        } else {
-          await errorPromise
-        }
-        return
+        return errorPromise
+          ?? this.#runErrorMiddlewares(err as Error, request, response)
       }
 
       if (isPromiseLike(result)) {
-        await Promise.resolve(result).then(
+        return Promise.resolve(result).then(
           (value) => {
             if (errorPromise === null) {
               this.#writeHandlerResult(response, value)
@@ -1311,12 +1330,14 @@ class Hyperin {
           (err) => errorPromise
             ?? this.#runErrorMiddlewares(err as Error, request, response)
         )
-      } else if (errorPromise === null) {
-        this.#writeHandlerResult(response, result)
-      } else {
-        await errorPromise
       }
-      return
+
+      if (errorPromise === null) {
+        this.#writeHandlerResult(response, result)
+        return
+      }
+
+      return errorPromise
     }
     const mLen = middlewares.length
     const hLen = handlers.length
@@ -1333,60 +1354,53 @@ class Hyperin {
       this.#runErrorMiddlewares(error, request, response)
 
     const dispatchNext = (): Promise<void> | void => {
-      while (idx < total) {
-        const handler = idx < mLen ? middlewares[idx++] : handlers[idx++ - mLen]
-        let handlerNextPromise: Promise<void> | null = null
-
-        context.next = (error?: Error): Promise<void> => {
-          if (error) {
-            const errorPromise = dispatchError(error)
-            handlerNextPromise = errorPromise
-            return errorPromise
-          }
-
-          const nextResult = dispatchNext()
-          const nextPromise = isPromiseLike(nextResult)
-            ? nextResult
-            : Promise.resolve()
-          handlerNextPromise = nextPromise
-          return nextPromise
-        }
-
-        let result: unknown
-        try {
-          result = handler(context)
-        } catch (err) {
-          return dispatchError(err as Error)
-        }
-
-        if (isPromiseLike(result)) {
-          return Promise.resolve(result).then(
-            (value) => {
-              this.#writeHandlerResult(response, value)
-              return handlerNextPromise ?? undefined
-            },
-            (err) => dispatchError(err as Error)
-          )
-        }
-
-        this.#writeHandlerResult(response, result)
-        if (handlerNextPromise) {
-          return handlerNextPromise
+      if (idx >= total) {
+        if (!match.matched && !response.sent) {
+          response.status(404).json({ statusCode: 404, message: 'Not Found' })
         }
         return
       }
 
-      if (!match.matched && !response.sent) {
-        response.status(404).json({ statusCode: 404, message: 'Not Found' })
+      const handler = idx < mLen ? middlewares[idx++] : handlers[idx++ - mLen]
+      let handlerNextPromise: Promise<void> | null = null
+
+      context.next = (error?: Error): Promise<void> => {
+        if (error) {
+          const errorPromise = dispatchError(error)
+          handlerNextPromise = errorPromise
+          return errorPromise
+        }
+
+        const nextResult = dispatchNext()
+        const nextPromise = isPromiseLike(nextResult)
+          ? nextResult
+          : Promise.resolve()
+        handlerNextPromise = nextPromise
+        return nextPromise
       }
+
+      let result: unknown
+      try {
+        result = handler(context)
+      } catch (err) {
+        return dispatchError(err as Error)
+      }
+
+      if (isPromiseLike(result)) {
+        return Promise.resolve(result).then(
+          (value) => {
+            this.#writeHandlerResult(response, value)
+            return handlerNextPromise ?? undefined
+          },
+          (err) => dispatchError(err as Error)
+        )
+      }
+
+      this.#writeHandlerResult(response, result)
+      return handlerNextPromise ?? undefined
     }
 
-    await this.#requestContext.run({ active: true }, async () => {
-      const initialResult = dispatchNext()
-      if (isPromiseLike(initialResult)) {
-        await initialResult
-      }
-    })
+    return this.#requestContext.run(ACTIVE_REQUEST_CONTEXT, dispatchNext)
   }
 
   async #runErrorMiddlewares(
@@ -1655,9 +1669,12 @@ class Hyperin {
     request: IncomingMessage,
     response: ServerResponse
   ) => Promise<void> {
-    return async (request: IncomingMessage, response: ServerResponse) => {
+    return (request: IncomingMessage, response: ServerResponse) => {
       // istanbul ignore next -- defensive: #dispatch has internal error handling, this outer catch is a safety net
-      await this.#dispatch(request, response).catch((err) => {
+      const result = this.#dispatch(request, response)
+      if (!isPromiseLike(result)) return Promise.resolve()
+
+      return result.catch((err) => {
         console.error('[handler] uncaught dispatch error:', err)
 
         if (!response.headersSent && !response.writableEnded) {
