@@ -2,6 +2,7 @@ import { defineConfig } from 'jest'
 
 export default defineConfig({
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
+  extensionsToTreatAsEsm: ['.ts', '.tsx'],
   coverageThreshold: {
     global: {
       branches: 95,
@@ -11,8 +12,9 @@ export default defineConfig({
     }
   },
   testMatch: ['**/*.spec.ts', '**/*.test.ts', '**/*.spec.tsx', '**/*.test.tsx'],
+  testPathIgnorePatterns: ['/node_modules/', '/fumadocs/'],
   transform: {
-    '^.+\\.(t|j)sx?$': '@swc/jest'
+    '^.+\\.(t|j)sx?$': ['@oxsun/jest', { sourcemap: false }]
   },
   moduleNameMapper: {
     '^#/(.+)$': '<rootDir>/src/$1',
