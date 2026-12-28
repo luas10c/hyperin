@@ -1917,4 +1917,18 @@ describe('json fast-scan sanitization', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ hasProto: true, safe: true })
   })
+
+  it('handles unclosed brackets safely in extended urlencoded parser', async () => {
+    const app = hyperin()
+    app.use(urlencoded({ extended: true }))
+    app.post('/form', ({ request }) => request.body)
+
+    const res = await request(app)
+      .post('/form')
+      .set('Content-Type', 'application/x-www-form-urlencoded')
+      .send('user[name=alice&ok=1')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ 'user[name': 'alice', 'ok': '1' })
+  })
 })

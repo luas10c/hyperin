@@ -392,4 +392,18 @@ describe('CORS middleware', () => {
     const vary = (response.headers.vary as string) || ''
     expect(vary).not.toContain('Access-Control-Request-Headers')
   })
+
+  it('rejects wildcard returned by dynamic origin resolver when credentials is true', async () => {
+    const app = hyperin()
+    app.use(cors({ origin: () => '*', credentials: true }))
+    app.get('/data', () => ({ ok: true }))
+
+    const response: Response = await request(app)
+      .get('/data')
+      .set('Origin', 'https://evil.example')
+
+    expect(response.status).toBe(200)
+    expect(response.headers['access-control-allow-origin']).toBeUndefined()
+    expect(response.headers['access-control-allow-credentials']).toBeUndefined()
+  })
 })
