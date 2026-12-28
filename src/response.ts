@@ -89,14 +89,6 @@ function byteLength(str: string): number {
   return str.length
 }
 
-function resolveContentType(
-  response: Response,
-  fallback: string
-): number | string | readonly string[] {
-  if (!response._hasContentType) return fallback
-  return response.getHeader('Content-Type') ?? fallback
-}
-
 function statusDisallowsBody(statusCode: number): boolean {
   return (
     (statusCode >= 100 && statusCode < 200)
@@ -129,11 +121,12 @@ function endWithStringBody(
     return endWithoutBody(response)
   }
 
-  // NOTE: keep setHeader + end (implicit header flush) rather than a single
-  // writeHead: the compress middleware intercepts `end` to rewrite the body
-  // and headers before they are flushed, which writeHead would preempt.
-  response.setHeader('Content-Type', resolveContentType(response, contentType))
-  response.setHeader('Content-Length', byteLength(value))
+  // Bypass the `Response.setHeader` override directly for internal header
+  // writes to avoid extra `isContentTypeHeader()` checks per reply.
+  if (!response._hasContentType) {
+    ServerResponse.prototype.setHeader.call(response, 'Content-Type', contentType)
+  }
+  ServerResponse.prototype.setHeader.call(response, 'Content-Length', byteLength(value))
   response.end(value)
   response._sent = true
   return response
@@ -148,8 +141,10 @@ function endWithBufferBody(
     return endWithoutBody(response)
   }
 
-  response.setHeader('Content-Type', resolveContentType(response, contentType))
-  response.setHeader('Content-Length', value.length)
+  if (!response._hasContentType) {
+    ServerResponse.prototype.setHeader.call(response, 'Content-Type', contentType)
+  }
+  ServerResponse.prototype.setHeader.call(response, 'Content-Length', value.length)
   response.end(value)
   response._sent = true
   return response
