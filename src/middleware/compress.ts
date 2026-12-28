@@ -61,10 +61,10 @@ export interface CompressOptions {
   deflate?: ZlibOptions
 }
 
-type CompressionStream
-  = | ReturnType<typeof createBrotliCompress>
-    | Gzip
-    | Deflate
+type CompressionStream =
+  | ReturnType<typeof createBrotliCompress>
+  | Gzip
+  | Deflate
 
 const DEFAULT_ENCODINGS: readonly CompressionEncoding[] = [
   'br',
