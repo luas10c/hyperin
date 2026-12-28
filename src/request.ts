@@ -16,29 +16,29 @@ export type RequestBody =
   | undefined
 
 type RequestWithFields = IncomingMessage & {
-  _hyperinParsedUrl?: URL | null
-  _hyperinPath?: string | null
-  _hyperinQuery?: RequestQuery | null
-  _hyperinRawQuery?: string | null
-  _hyperinAbortController?: AbortController | null
-  _hyperinAbortListening?: boolean
-  _hyperinAbortReason?: unknown
-  _hyperinParams?: RequestParams
-  _hyperinBody?: unknown
-  _hyperinFiles?: RequestFiles
-  _hyperinCookies?: Record<string, string>
-  _hyperinSignedCookies?: Record<string, string>
-  _hyperinLocals?: Record<string, unknown>
+  _parsedUrl?: URL | null
+  _path?: string | null
+  _query?: RequestQuery | null
+  _rawQuery?: string | null
+  _abortController?: AbortController | null
+  _abortListening?: boolean
+  _abortReason?: unknown
+  _params?: RequestParams
+  _body?: unknown
+  _files?: RequestFiles
+  _cookies?: Record<string, string>
+  _signedCookies?: Record<string, string>
+  _locals?: Record<string, unknown>
 }
 
 function initRequestFields(request: RequestWithFields): void {
-  if (request._hyperinPath === undefined) {
-    request._hyperinParsedUrl = null
-    request._hyperinPath = null
-    request._hyperinQuery = null
-    request._hyperinRawQuery = null
-    request._hyperinAbortController = null
-    request._hyperinAbortListening = false
+  if (request._path === undefined) {
+    request._parsedUrl = null
+    request._path = null
+    request._query = null
+    request._rawQuery = null
+    request._abortController = null
+    request._abortListening = false
   }
 }
 
@@ -131,159 +131,159 @@ export class Request<
     return parsed
   }
 
-  declare _hyperinParsedUrl: URL | null
-  declare _hyperinPath: string | null
-  declare _hyperinQuery: TQuery | null
-  declare _hyperinRawQuery: string | null
-  declare _hyperinAbortController: AbortController | null
-  declare _hyperinAbortListening: boolean
-  declare _hyperinAbortReason?: unknown
-  declare _hyperinParams?: TParams
-  declare _hyperinBody?: TBody
-  declare _hyperinFiles?: TFiles
-  declare _hyperinCookies?: Record<string, string>
-  declare _hyperinSignedCookies?: Record<string, string>
-  declare _hyperinLocals?: Record<string, unknown>
+  declare _parsedUrl: URL | null
+  declare _path: string | null
+  declare _query: TQuery | null
+  declare _rawQuery: string | null
+  declare _abortController: AbortController | null
+  declare _abortListening: boolean
+  declare _abortReason?: unknown
+  declare _params?: TParams
+  declare _body?: TBody
+  declare _files?: TFiles
+  declare _cookies?: Record<string, string>
+  declare _signedCookies?: Record<string, string>
+  declare _locals?: Record<string, unknown>
 
   constructor(socket: Socket) {
     super(socket)
-    this._hyperinParsedUrl = null
-    this._hyperinPath = null
-    this._hyperinQuery = null
-    this._hyperinRawQuery = null
-    this._hyperinAbortController = null
-    this._hyperinAbortListening = false
+    this._parsedUrl = null
+    this._path = null
+    this._query = null
+    this._rawQuery = null
+    this._abortController = null
+    this._abortListening = false
   }
 
   /** Parsed route params e.g. /users/:id -> req.params.id */
   get params(): TParams {
-    return (this._hyperinParams ??= {} as TParams)
+    return (this._params ??= {} as TParams)
   }
 
   set params(value: TParams) {
-    this._hyperinParams = value
+    this._params = value
   }
 
   /** Parsed body (requires json middleware) */
   get body(): TBody {
-    return this._hyperinBody as TBody
+    return this._body as TBody
   }
 
   set body(value: TBody) {
-    this._hyperinBody = value
+    this._body = value
   }
 
   /** Uploaded files (requires multipart middleware) */
   get files(): TFiles {
-    return (this._hyperinFiles ??= {} as TFiles)
+    return (this._files ??= {} as TFiles)
   }
 
   set files(value: TFiles) {
-    this._hyperinFiles = value
+    this._files = value
   }
 
   /** Parsed cookies (requires cookies middleware) */
   get cookies(): Record<string, string> {
-    return (this._hyperinCookies ??= {})
+    return (this._cookies ??= {})
   }
 
   set cookies(value: Record<string, string>) {
-    this._hyperinCookies = value
+    this._cookies = value
   }
 
   /** Parsed and verified signed cookies (requires cookies middleware) */
   get signedCookies(): Record<string, string> {
-    return (this._hyperinSignedCookies ??= {})
+    return (this._signedCookies ??= {})
   }
 
   set signedCookies(value: Record<string, string>) {
-    this._hyperinSignedCookies = value
+    this._signedCookies = value
   }
 
   /** Custom state bag for middleware communication */
   get locals(): Record<string, unknown> {
-    return (this._hyperinLocals ??= {})
+    return (this._locals ??= {})
   }
 
   set locals(value: Record<string, unknown>) {
-    this._hyperinLocals = value
+    this._locals = value
   }
 
   get parsedUrl(): URL {
-    if (!this._hyperinParsedUrl) {
-      this._hyperinParsedUrl = new URL(
+    if (!this._parsedUrl) {
+      this._parsedUrl = new URL(
         this.url || '/',
         `http://${this.headers.host || 'localhost'}`
       )
     }
-    return this._hyperinParsedUrl
+    return this._parsedUrl
   }
 
   get abortSignal(): AbortSignal {
-    if (!this._hyperinAbortController) {
-      this._hyperinAbortController = new AbortController()
-      if (this._hyperinAbortReason !== undefined) {
-        this._hyperinAbortController.abort(this._hyperinAbortReason)
+    if (!this._abortController) {
+      this._abortController = new AbortController()
+      if (this._abortReason !== undefined) {
+        this._abortController.abort(this._abortReason)
       }
     }
 
-    if (!this._hyperinAbortListening) {
-      this._hyperinAbortListening = true
+    if (!this._abortListening) {
+      this._abortListening = true
       this.once('aborted', () => {
         this.abort(new Error('Request aborted'))
       })
     }
 
-    return this._hyperinAbortController.signal
+    return this._abortController.signal
   }
 
   abort(reason?: unknown): void {
-    this._hyperinAbortReason = reason
-    if (this._hyperinAbortController && !this._hyperinAbortController.signal.aborted) {
-      this._hyperinAbortController.abort(reason)
+    this._abortReason = reason
+    if (this._abortController && !this._abortController.signal.aborted) {
+      this._abortController.abort(reason)
     }
   }
 
   get query(): TQuery {
-    if (this._hyperinQuery == null) {
-      this._hyperinQuery = (
-        this._hyperinRawQuery ? Request.#parseQueryString(this._hyperinRawQuery) : {}
+    if (this._query == null) {
+      this._query = (
+        this._rawQuery ? Request.#parseQueryString(this._rawQuery) : {}
       ) as TQuery
     }
 
-    return this._hyperinQuery
+    return this._query
   }
 
   set query(value: TQuery) {
-    this._hyperinQuery = value
-    this._hyperinRawQuery = null
+    this._query = value
+    this._rawQuery = null
   }
 
   setParsedTarget(path: string | null, rawQuery: string | null): void {
-    this._hyperinPath = path
-    this._hyperinQuery = null
-    this._hyperinRawQuery = rawQuery
+    this._path = path
+    this._query = null
+    this._rawQuery = rawQuery
   }
 
   resetParsedUrl(): void {
-    this._hyperinParsedUrl = null
-    this._hyperinPath = null
-    this._hyperinQuery = null
-    this._hyperinRawQuery = null
+    this._parsedUrl = null
+    this._path = null
+    this._query = null
+    this._rawQuery = null
   }
 
   get path(): string {
-    if (this._hyperinPath == null) {
-      this._hyperinPath = Request.#extractPathname(this.url || '/')
+    if (this._path == null) {
+      this._path = Request.#extractPathname(this.url || '/')
     }
 
-    return this._hyperinPath
+    return this._path
   }
 
   get ipAddress(): string {
-    // Peek at `_hyperinLocals` directly to avoid allocating a locals bag
+    // Peek at `_locals` directly to avoid allocating a locals bag
     // when nobody set one (the common case when trust proxy is disabled).
-    const locals = this._hyperinLocals as
+    const locals = this._locals as
       | { trustedClientIp?: string }
       | undefined
 

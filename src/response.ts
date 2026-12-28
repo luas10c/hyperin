@@ -46,15 +46,15 @@ export interface CookieOptions {
 type CookieTuple = [name: string, value: string, options?: CookieOptions]
 
 type ResponseWithSent = ServerResponse & {
-  _hyperinSent?: boolean
+  _sent?: boolean
 }
 
 /** Direct boolean flag (non-enumerable) instead of a state object reached
  * through a symbol on every access — `sent` is read and written on every
  * response. */
 function initSentFlag(response: ResponseWithSent): void {
-  if (response._hyperinSent === undefined) {
-    response._hyperinSent = false
+  if (response._sent === undefined) {
+    response._sent = false
   }
 }
 
@@ -108,7 +108,7 @@ function endWithoutBody(response: Response): Response {
   }
 
   response.end()
-  response._hyperinSent = true
+  response._sent = true
   return response
 }
 
@@ -127,7 +127,7 @@ function endWithStringBody(
   response.setHeader('Content-Type', resolveContentType(response, contentType))
   response.setHeader('Content-Length', byteLength(value))
   response.end(value)
-  response._hyperinSent = true
+  response._sent = true
   return response
 }
 
@@ -143,7 +143,7 @@ function endWithBufferBody(
   response.setHeader('Content-Type', resolveContentType(response, contentType))
   response.setHeader('Content-Length', value.length)
   response.end(value)
-  response._hyperinSent = true
+  response._sent = true
   return response
 }
 
@@ -206,15 +206,15 @@ function validateCookieOptions(options: CookieOptions): {
 
 export class Response extends ServerResponse<Request> {
   /** @internal Direct sent flag; see `initSentFlag`. */
-  declare _hyperinSent: boolean
+  declare _sent: boolean
 
   constructor(request: Request) {
     super(request)
-    this._hyperinSent = false
+    this._sent = false
   }
 
   get sent(): boolean {
-    return this._hyperinSent === true || this.writableEnded
+    return this._sent === true || this.writableEnded
   }
 
   get contentLength(): number {
@@ -263,7 +263,7 @@ export class Response extends ServerResponse<Request> {
 
     if (body === undefined || body === null) {
       this.end()
-      this._hyperinSent = true
+      this._sent = true
       return this
     }
 
@@ -291,7 +291,7 @@ export class Response extends ServerResponse<Request> {
     this.setHeader('Location', url)
     this.statusCode = statusCode
     this.end()
-    this._hyperinSent = true
+    this._sent = true
     return this
   }
 

@@ -116,7 +116,7 @@ export function pipeFile(
     if (ifNoneMatch && matchesIfNoneMatch(ifNoneMatch, etagValue)) {
       response.statusCode = 304
       response.end()
-      response._hyperinSent = true
+      response._sent = true
       return
     }
   }
@@ -130,7 +130,7 @@ export function pipeFile(
     ) {
       response.statusCode = 304
       response.end()
-      response._hyperinSent = true
+      response._sent = true
       return
     }
   }
@@ -148,7 +148,7 @@ export function pipeFile(
     response.setHeader('Content-Range', `bytes */${stat.size}`)
     response.setHeader('Content-Length', '0')
     response.end()
-    response._hyperinSent = true
+    response._sent = true
     return
   }
 
@@ -167,11 +167,11 @@ export function pipeFile(
 
   if (request.method === 'HEAD') {
     response.end()
-    response._hyperinSent = true
+    response._sent = true
     return
   }
 
-  response._hyperinSent = true
+  response._sent = true
   const stream = createReadStream(filePath, range ? { start, end } : undefined)
   /* istanbul ignore next -- TOCTOU edge - file exists at check but errors on read */
   stream.on('error', () => {

@@ -1203,10 +1203,10 @@ class Hyperin {
 
     this.#activeRequests++
 
-    const request = (rawRequest as Request)._hyperinPath !== undefined
+    const request = (rawRequest as Request)._path !== undefined
       ? (rawRequest as Request)
       : attachRequestMethods(rawRequest)
-    const response = (rawResponse as Response)._hyperinSent !== undefined
+    const response = (rawResponse as Response)._sent !== undefined
       ? (rawResponse as Response)
       : attachResponseMethods(rawResponse)
 
@@ -1214,7 +1214,7 @@ class Hyperin {
       ? this.#resolveTrustProxyAndDispatch(request, response)
       : this.#continueDispatch(request, response)
 
-    if (!isPromiseLike(result) && (response.writableEnded || response._hyperinSent)) {
+    if (!isPromiseLike(result) && (response.writableEnded || response._sent)) {
       this.#finishActiveRequest()
       return
     }
@@ -1277,9 +1277,9 @@ class Hyperin {
       && rawUrl.indexOf('#') === -1
     ) {
       path = rawUrl
-      request._hyperinPath = rawUrl
-      request._hyperinQuery = null
-      request._hyperinRawQuery = null
+      request._path = rawUrl
+      request._query = null
+      request._rawQuery = null
     } else {
       const parsed = parseRequestTarget(rawUrl)
       path = parsed.path
