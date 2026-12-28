@@ -170,7 +170,7 @@ export function security(options: SecurityOptions = {}): Middleware {
     ])
   }
 
-  return async ({ request, response, next }) => {
+  return ({ request, response, next }) => {
     for (let i = 0; i < staticHeaders.length; i++) {
       const [name, value] = staticHeaders[i]!
       setHeaderIfAbsent(response, name, value)
@@ -180,6 +180,6 @@ export function security(options: SecurityOptions = {}): Middleware {
       setHeaderIfAbsent(response, 'Strict-Transport-Security', hstsValue)
     }
 
-    await next()
+    return next()
   }
 }

@@ -48,10 +48,10 @@ function toHeaderValue(v: string | string[]): string {
   return Array.isArray(v) ? v.join(', ') : v
 }
 
-async function resolveOrigin(
+function resolveOriginSync(
   origin: CorsOptions['origin'],
   reqOrigin: string | undefined
-): Promise<string | false> {
+): string | false | Promise<string | false> {
   if (origin === '*') {
     return '*'
   }
@@ -82,7 +82,16 @@ async function resolveOrigin(
   }
 
   if (typeof origin === 'function') {
-    return resolveOrigin(await origin(reqOrigin), reqOrigin)
+    const resolved = origin(reqOrigin)
+    if (
+      resolved !== null
+      && typeof resolved === 'object'
+      && typeof (resolved as PromiseLike<unknown>).then === 'function'
+    ) {
+      return (resolved as Promise<CorsOriginResolverResult>).then((value) =>
+        resolveOriginSync(value, reqOrigin))
+    }
+    return resolveOriginSync(resolved as CorsOriginResolverResult, reqOrigin)
   }
 
   return false
@@ -114,18 +123,22 @@ export function cors(options: CorsOptions = {}): Middleware {
     : ''
   const maxAgeHeader = cfg.maxAge ? String(cfg.maxAge) : ''
 
-  return async ({ request, response, next }) => {
-    const reqOrigin = request.headers['origin'] as string | undefined
-
+  const applyCors = (
+    request: Parameters<Middleware>[0]['request'],
+    response: Parameters<Middleware>[0]['response'],
+    next: Parameters<Middleware>[0]['next'],
+    resolvedOrigin: string | false
+  ): void | Promise<void> => {
     const allowOrigin = resolveAllowedOrigin(
-      await resolveOrigin(cfg.origin, reqOrigin),
+      resolvedOrigin,
       cfg.credentials
     )
 
     if (request.method === 'OPTIONS') {
       if (allowOrigin === false) {
-        if (cfg.preflightContinue) return void (await next())
-        return void response.status(cfg.optionsSuccessStatus).send()
+        if (cfg.preflightContinue) return next()
+        response.status(cfg.optionsSuccessStatus).send()
+        return
       }
 
       response.header('Access-Control-Allow-Origin', allowOrigin)
@@ -165,14 +178,15 @@ export function cors(options: CorsOptions = {}): Middleware {
       }
 
       if (cfg.preflightContinue) {
-        return void (await next())
+        return next()
       }
 
-      return void response.status(cfg.optionsSuccessStatus).send()
+      response.status(cfg.optionsSuccessStatus).send()
+      return
     }
 
     if (allowOrigin === false) {
-      return void (await next())
+      return next()
     }
 
     response.header('Access-Control-Allow-Origin', allowOrigin)
@@ -189,6 +203,22 @@ export function cors(options: CorsOptions = {}): Middleware {
       response.header('Access-Control-Expose-Headers', exposed)
     }
 
-    await next()
+    return next()
+  }
+
+  return ({ request, response, next }) => {
+    const reqOrigin = request.headers['origin'] as string | undefined
+    const resolved = resolveOriginSync(cfg.origin, reqOrigin)
+
+    if (
+      resolved !== null
+      && typeof resolved === 'object'
+      && typeof (resolved as PromiseLike<unknown>).then === 'function'
+    ) {
+      return (resolved as Promise<string | false>).then((value) =>
+        applyCors(request, response, next, value))
+    }
+
+    return applyCors(request, response, next, resolved as string | false)
   }
 }

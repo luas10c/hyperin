@@ -80,14 +80,14 @@ export function cookies(options: CookiesOptions = {}): Middleware {
         ? options.secret
         : [options.secret]
 
-  return async ({ request, next }) => {
+  return ({ request, next }) => {
     const header = request.headers.cookie
 
     request.cookies = {}
     request.signedCookies = {}
 
     if (!header) {
-      return void (await next())
+      return next()
     }
 
     const source = header
@@ -129,6 +129,6 @@ export function cookies(options: CookiesOptions = {}): Middleware {
       index = separator + 1
     }
 
-    await next()
+    return next()
   }
 }

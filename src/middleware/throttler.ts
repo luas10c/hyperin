@@ -394,12 +394,20 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-async function resolveKey(
+function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
+  return (
+    value !== null
+    && typeof value === 'object'
+    && typeof (value as PromiseLike<unknown>).then === 'function'
+  )
+}
+
+function resolveKeySync(
   request: Request,
   response: Response,
   options: RateLimitOptions
-): Promise<string> {
-  if (options.keyGenerator) return await options.keyGenerator(request, response)
+): MaybePromise<string> {
+  if (options.keyGenerator) return options.keyGenerator(request, response)
 
   if (options.keyHeader) {
     const header = getHeaderValue(request.get(options.keyHeader) as string)
@@ -410,31 +418,30 @@ async function resolveKey(
   return request.ipAddress || 'unknown'
 }
 
-async function resolveLimit(
+function resolveLimitSync(
   request: Request,
   response: Response,
   limit: RateLimitOptions['limit']
-): Promise<number> {
-  if (typeof limit === 'function') return await limit(request, response)
+): MaybePromise<number> {
+  if (typeof limit === 'function') return limit(request, response)
   return limit ?? 100
 }
 
-async function resolveStatusCode(
+function resolveStatusCodeSync(
   request: Request,
   response: Response,
   statusCode: RateLimitOptions['statusCode']
-): Promise<number> {
-  if (typeof statusCode === 'function')
-    return await statusCode(request, response)
+): MaybePromise<number> {
+  if (typeof statusCode === 'function') return statusCode(request, response)
   return statusCode ?? 429
 }
 
-async function resolveMessage(
+function resolveMessageSync(
   request: Request,
   response: Response,
   message: RateLimitOptions['message']
-): Promise<string | Record<string, unknown>> {
-  if (typeof message === 'function') return await message(request, response)
+): MaybePromise<string | Record<string, unknown>> {
+  if (typeof message === 'function') return message(request, response)
   return message ?? 'Too Many Requests'
 }
 
@@ -479,20 +486,14 @@ export function throttler(options: RateLimitOptions = {}): Middleware {
           windowMs
         }
 
-  return async ({ request, response, next }) => {
-    if (options.skip?.(request, response)) {
-      return void (await next())
-    }
-
-    const resolvedOptions: RateLimitStoreOptions
-      = staticResolvedOptions ?? {
-        algorithm,
-        limit: await resolveLimit(request, response, options.limit),
-        windowMs
-      }
-    const key = await resolveKey(request, response, options)
-    const result = await store.consume(key, resolvedOptions)
-
+  const finishRequest = (
+    request: Request,
+    response: Response,
+    next: () => void | Promise<void>,
+    key: string,
+    resolvedOptions: RateLimitStoreOptions,
+    result: RateLimitResult
+  ): void | Promise<void> => {
     ;(request as unknown as Record<string, unknown>)[requestPropertyName]
       = result
 
@@ -505,43 +506,105 @@ export function throttler(options: RateLimitOptions = {}): Middleware {
     )
 
     if (!result.allowed) {
-      const statusCode = await resolveStatusCode(
-        request,
-        response,
-        options.statusCode
-      )
-      const message = await resolveMessage(request, response, options.message)
+      const sendBlocked = async (): Promise<void> => {
+        const statusCode = await resolveStatusCodeSync(
+          request,
+          response,
+          options.statusCode
+        )
+        const message = await resolveMessageSync(
+          request,
+          response,
+          options.message
+        )
 
-      if (options.handler) {
-        await options.handler(request, response, next, {
-          statusCode,
-          message,
-          limit: resolvedOptions.limit,
-          result
-        })
-        return
+        if (options.handler) {
+          await options.handler(request, response, next, {
+            statusCode,
+            message,
+            limit: resolvedOptions.limit,
+            result
+          })
+          return
+        }
+
+        const body
+          = typeof message === 'string'
+            ? {
+                statusCode,
+                message
+              }
+            : message
+
+        response.status(statusCode).json(body)
       }
 
-      const body
-        = typeof message === 'string'
-          ? {
-              statusCode,
-              message
-            }
-          : message
-
-      response.status(statusCode).json(body)
-
-      return
+      return sendBlocked()
     }
 
-    await next()
-
-    if (
-      (options.skipSuccessfulRequests && response.statusCode < 400)
-      || (options.skipFailedRequests && response.statusCode >= 400)
-    ) {
-      await store.decrement?.(key, resolvedOptions)
+    const maybeDecrement = (): void | Promise<void> => {
+      if (
+        (options.skipSuccessfulRequests && response.statusCode < 400)
+        || (options.skipFailedRequests && response.statusCode >= 400)
+      ) {
+        return store.decrement?.(key, resolvedOptions)
+      }
     }
+
+    if (!options.skipSuccessfulRequests && !options.skipFailedRequests) {
+      return next()
+    }
+
+    const nextResult = next()
+    if (isPromiseLike(nextResult)) {
+      return nextResult.then(() => maybeDecrement())
+    }
+
+    return maybeDecrement()
+  }
+
+  return ({ request, response, next }) => {
+    if (options.skip?.(request, response)) {
+      return next()
+    }
+
+    const limitResult = staticResolvedOptions
+      ? staticResolvedOptions.limit
+      : resolveLimitSync(request, response, options.limit)
+
+    const withOptions = (limit: number): void | Promise<void> => {
+      const resolvedOptions = staticResolvedOptions ?? {
+        algorithm,
+        limit,
+        windowMs
+      }
+      const keyResult = resolveKeySync(request, response, options)
+
+      const withKey = (key: string): void | Promise<void> => {
+        const consumeResult = store.consume(key, resolvedOptions)
+        if (isPromiseLike(consumeResult)) {
+          return consumeResult.then((result) =>
+            finishRequest(request, response, next, key, resolvedOptions, result))
+        }
+        return finishRequest(
+          request,
+          response,
+          next,
+          key,
+          resolvedOptions,
+          consumeResult
+        )
+      }
+
+      if (isPromiseLike(keyResult)) {
+        return keyResult.then(withKey)
+      }
+      return withKey(keyResult)
+    }
+
+    if (isPromiseLike(limitResult)) {
+      return limitResult.then(withOptions)
+    }
+    return withOptions(limitResult)
   }
 }
