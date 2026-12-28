@@ -148,7 +148,7 @@ async function decodeCompressedBuffer(
     decoder.on('end', () => resolve(Buffer.concat(chunks, total)))
     decoder.on('error', (error: Error & { status?: number, type?: string }) => {
       reject(
-        Object.assign(new Error(error.message), {
+        Object.assign(new Error(error.message, { cause: error }), {
           status: error.status ?? 400,
           type: error.type ?? 'encoding.invalid'
         })
@@ -198,14 +198,7 @@ export async function readDecodedBody(
   }
 
   const compressed = await readBody(req, maxBytes)
-
-  try {
-    return await decodeCompressedBuffer(compressed, encoding, maxBytes)
-  } catch (error) {
-    const normalized = parseSerializedBufferPayload(compressed)
-    if (!normalized) throw error
-    return await decodeCompressedBuffer(normalized, encoding, maxBytes)
-  }
+  return await decodeCompressedBuffer(compressed, encoding, maxBytes)
 }
 
 /** @internal */ export { parseSerializedBufferPayload }

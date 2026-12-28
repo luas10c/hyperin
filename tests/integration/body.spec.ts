@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import request, { type Response } from 'supertest'
 import { createGzip } from 'node:zlib'
+import { request as httpRequest } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 
 import { json, urlencoded } from '#/middleware/body'
@@ -17,6 +19,53 @@ type ErrorBody = {
 
 interface ErrorWithStatus extends Error {
   status?: number
+}
+
+async function postRawGzip(
+  app: ReturnType<typeof hyperin>,
+  path: string,
+  body: Buffer
+): Promise<{ status: number, body: unknown }> {
+  const server = app.listen(0)
+  await new Promise<void>((resolve) => server.once('listening', resolve))
+  const { port } = server.address() as AddressInfo
+
+  try {
+    return await new Promise((resolve, reject) => {
+      const req = httpRequest(
+        {
+          method: 'POST',
+          host: '127.0.0.1',
+          port,
+          path,
+          agent: false,
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Encoding': 'gzip',
+            'Content-Length': body.length
+          }
+        },
+        (res) => {
+          const chunks: Buffer[] = []
+          res.on('data', (chunk: Buffer) => chunks.push(chunk))
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8')
+            resolve({
+              status: res.statusCode ?? 0,
+              body: text ? JSON.parse(text) : undefined
+            })
+          })
+        }
+      )
+      req.on('error', reject)
+      req.end(body)
+    })
+  } finally {
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
+  }
 }
 
 async function gzipJson(value: unknown): Promise<Buffer> {
@@ -248,11 +297,7 @@ describe('body parsers', () => {
     app.post('/json', ({ request }) => request.body)
     const body = await gzipJson({ ok: true })
 
-    const response: Response = await request(app)
-      .post('/json')
-      .set('Content-Type', 'application/json')
-      .set('Content-Encoding', 'gzip')
-      .send(body)
+    const response = await postRawGzip(app, '/json', body)
 
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ ok: true })
@@ -283,11 +328,7 @@ describe('body parsers', () => {
     app.post('/json', ({ request }) => request.body)
     const body = await gzipJson({ payload: 'x'.repeat(512 * 1024) })
 
-    const response: Response = await request(app)
-      .post('/json')
-      .set('Content-Type', 'application/json')
-      .set('Content-Encoding', 'gzip')
-      .send(body)
+    const response = await postRawGzip(app, '/json', body)
 
     expect(response.status).toBe(413)
     expect(response.body).toEqual({
