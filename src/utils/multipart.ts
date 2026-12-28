@@ -190,9 +190,35 @@ export async function parseMultipart(
 
   let totalBytes = 0
   let buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0)
+  let ownsBuffer = false
   let phase: 'start-boundary' | 'headers' | 'body' | 'after-boundary' | 'done'
     = 'start-boundary'
   let currentPart: CurrentPart | null = null
+
+  const appendChunk = (chunk: Buffer): void => {
+    if (buffer.length === 0) {
+      buffer = chunk
+      ownsBuffer = false
+      return
+    }
+
+    const needed = buffer.length + chunk.length
+    if (ownsBuffer && buffer.byteOffset + needed <= buffer.buffer.byteLength) {
+      // Safe to write into the owned backing ArrayBuffer without reallocating
+      const expanded = Buffer.from(buffer.buffer, buffer.byteOffset, needed)
+      chunk.copy(expanded, buffer.length)
+      buffer = expanded
+      return
+    }
+
+    // Geometric growth keeps repeated small-chunk appends amortized O(n)
+    const capacity = Math.max(needed, Math.max(4096, buffer.length * 2))
+    const grown = Buffer.allocUnsafe(capacity)
+    buffer.copy(grown, 0)
+    chunk.copy(grown, buffer.length)
+    buffer = grown.subarray(0, needed)
+    ownsBuffer = true
+  }
 
   const fail = (message: string, status = 400): never => {
     throw Object.assign(new Error(message), { status })
@@ -452,11 +478,18 @@ export async function parseMultipart(
         fail('Payload Too Large', 413)
       }
 
-      buffer = buffer.length === 0 ? chunk : Buffer.concat([buffer, chunk])
+      if (phase === 'done') {
+        buffer = Buffer.alloc(0)
+        ownsBuffer = false
+        continue
+      }
+
+      appendChunk(chunk)
 
       while (true) {
         if (phase === 'done') {
           buffer = Buffer.alloc(0)
+          ownsBuffer = false
           break
         }
 
