@@ -154,6 +154,7 @@ function normalizeRoutePath(path: string): string {
 
 export class RadixRouter {
   private readonly root: TrieNode = createNode()
+  private readonly staticGetRoutes = new Map<string, MatchResult>()
   private readonly staticRoutes = new Map<
     HttpMethod,
     Map<string, MatchResult>
@@ -199,7 +200,7 @@ export class RadixRouter {
         this.staticRoutes.set(method, routesByMethod)
       }
 
-      routesByMethod.set(path, {
+      const matchResult: MatchResult = {
         handlers,
         middlewares: middlewaresSnapshot,
         params: EMPTY_PARAMS,
@@ -208,7 +209,13 @@ export class RadixRouter {
           middlewaresSnapshot.length === 0 && handlers.length === 1
             ? handlers[0]!
             : null
-      })
+      }
+
+      if (method === 'GET') {
+        this.staticGetRoutes.set(path, matchResult)
+      }
+
+      routesByMethod.set(path, matchResult)
       return
     }
 
@@ -254,6 +261,12 @@ export class RadixRouter {
 
   match(method: string, path: string): MatchResult | null {
     path = normalizeRoutePath(path)
+
+    if (method === 'GET') {
+      const getMatch = this.staticGetRoutes.get(path)
+      if (getMatch) return getMatch
+    }
+
     const staticMatch
       = this.staticRoutes.get(method as HttpMethod)?.get(path)
         ?? this.staticRoutes.get('ALL')?.get(path)
@@ -264,7 +277,7 @@ export class RadixRouter {
 
     // HEAD → GET fallback for static routes (auto-handles HEAD for any GET route)
     if (method === 'HEAD') {
-      const getMatch = this.staticRoutes.get('GET')?.get(path)
+      const getMatch = this.staticGetRoutes.get(path)
       if (getMatch) {
         return getMatch
       }
@@ -369,7 +382,7 @@ export class RadixRouter {
       if (node.paramChild) {
         params ??= {}
         const name = node.paramChild.paramName!
-        const hadPrevious = Object.prototype.hasOwnProperty.call(params, name)
+        const hadPrevious = Object.hasOwn(params, name)
         const previous = params[name]
         params[name] = segment
         const hit = visit(node.paramChild, end)
@@ -385,7 +398,7 @@ export class RadixRouter {
         }
 
         params ??= {}
-        const hadPrevious = Object.prototype.hasOwnProperty.call(params, '*')
+        const hadPrevious = Object.hasOwn(params, '*')
         const previous = params['*']
         params['*'] = path.slice(start, wildcardEnd)
         const hit = visit(node.wildcardChild, path.length)
