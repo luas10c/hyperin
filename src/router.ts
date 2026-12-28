@@ -32,6 +32,8 @@ interface TrieNode {
 interface RouteRecord {
   handlers: Handler[]
   middlewares: Handler[]
+  /** Precomputed flat execution list `[...middlewares, ...handlers]`. */
+  chain: Handler[]
   /** Precomputed at registration: the single handler when the route has no
    * snapshot middlewares and exactly one handler, otherwise null. */
   fastHandler: Handler | null
@@ -60,6 +62,7 @@ function isDynamicPath(path: string): boolean {
 export interface MatchResult {
   handlers: Handler[]
   middlewares: Handler[]
+  chain: Handler[]
   params: Record<string, string>
   matched: boolean
   fastHandler: Handler | null
@@ -205,6 +208,9 @@ export class RadixRouter {
       const matchResult: MatchResult = {
         handlers,
         middlewares: middlewaresSnapshot,
+        chain: middlewaresSnapshot.length === 0
+          ? handlers
+          : [...middlewaresSnapshot, ...handlers],
         params: EMPTY_PARAMS,
         matched: true,
         fastHandler:
@@ -226,6 +232,9 @@ export class RadixRouter {
     const record: RouteRecord = {
       handlers,
       middlewares: middlewaresSnapshot,
+      chain: middlewaresSnapshot.length === 0
+        ? handlers
+        : [...middlewaresSnapshot, ...handlers],
       fastHandler:
         middlewaresSnapshot.length === 0 && handlers.length === 1
           ? handlers[0]!
@@ -288,6 +297,7 @@ export class RadixRouter {
           result: {
             handlers: record.handlers,
             middlewares: record.middlewares,
+            chain: record.chain,
             params: EMPTY_PARAMS,
             matched: true,
             fastHandler: record.fastHandler
@@ -341,6 +351,7 @@ export class RadixRouter {
         return {
           handlers: [],
           middlewares: this.middlewares,
+          chain: this.middlewares,
           params: {},
           matched: false,
           fastHandler: null
@@ -359,6 +370,7 @@ export class RadixRouter {
       return {
         handlers: [],
         middlewares: this.middlewares,
+        chain: this.middlewares,
         params: {},
         matched: false,
         fastHandler: null
@@ -461,6 +473,7 @@ export class RadixRouter {
     return {
       handlers: record.handlers,
       middlewares: record.middlewares,
+      chain: record.chain,
       params: params ?? EMPTY_PARAMS,
       matched: true,
       fastHandler: record.fastHandler

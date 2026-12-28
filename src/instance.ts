@@ -1309,8 +1309,6 @@ class Hyperin {
       request.params = match.params
     }
 
-    const { handlers, middlewares } = match
-
     if (
       match.fastHandler !== null
       && this.#router.errorMiddlewares.length === 0
@@ -1362,9 +1360,8 @@ class Hyperin {
 
       return errorPromise
     }
-    const mLen = middlewares.length
-    const hLen = handlers.length
-    const total = mLen + hLen
+    const chain = match.chain
+    const total = chain.length
     let idx = 0
     const context = {
       request,
@@ -1384,7 +1381,7 @@ class Hyperin {
         return
       }
 
-      const handler = idx < mLen ? middlewares[idx++] : handlers[idx++ - mLen]
+      const handler = chain[idx++]!
       let handlerNextPromise: Promise<void> | null = null
 
       context.next = (error?: Error): Promise<void> => {
