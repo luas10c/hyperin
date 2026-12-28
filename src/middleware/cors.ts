@@ -90,12 +90,11 @@ async function resolveOrigin(
 
 function resolveAllowedOrigin(
   allowOrigin: string | false,
-  reqOrigin: string | undefined,
   credentials: boolean
 ): string | false {
   if (allowOrigin === false) return false
-  if (!credentials || allowOrigin !== '*') return allowOrigin
-  return reqOrigin || false
+  if (credentials && allowOrigin === '*') return false
+  return allowOrigin
 }
 
 export function cors(options: CorsOptions = {}): Middleware {
@@ -108,13 +107,18 @@ export function cors(options: CorsOptions = {}): Middleware {
     )
   }
 
+  const methods = toHeaderValue(cfg.methods)
+  const exposed = toHeaderValue(cfg.exposedHeaders)
+  const staticAllowedHeaders = cfg.allowedHeaders
+    ? toHeaderValue(cfg.allowedHeaders)
+    : ''
+  const maxAgeHeader = cfg.maxAge ? String(cfg.maxAge) : ''
+
   return async ({ request, response, next }) => {
     const reqOrigin = request.headers['origin'] as string | undefined
-    const methods = toHeaderValue(cfg.methods)
 
     const allowOrigin = resolveAllowedOrigin(
       await resolveOrigin(cfg.origin, reqOrigin),
-      reqOrigin,
       cfg.credentials
     )
 
@@ -139,15 +143,15 @@ export function cors(options: CorsOptions = {}): Middleware {
 
       response.header('Access-Control-Allow-Methods', methods)
 
-      const allowedHeaders = cfg.allowedHeaders
-        ? toHeaderValue(cfg.allowedHeaders)
-        : (request.headers['access-control-request-headers'] as
+      const allowedHeaders = staticAllowedHeaders
+        || (request.headers['access-control-request-headers'] as
         | string
-        | undefined) || ''
+        | undefined)
+      || ''
 
       if (allowedHeaders) {
         response.header('Access-Control-Allow-Headers', allowedHeaders)
-        if (!cfg.allowedHeaders) {
+        if (!staticAllowedHeaders) {
           const vary = response.getHeader('Vary')
           response.header(
             'Vary',
@@ -156,8 +160,8 @@ export function cors(options: CorsOptions = {}): Middleware {
         }
       }
 
-      if (cfg.maxAge) {
-        response.header('Access-Control-Max-Age', String(cfg.maxAge))
+      if (maxAgeHeader) {
+        response.header('Access-Control-Max-Age', maxAgeHeader)
       }
 
       if (cfg.preflightContinue) {
@@ -181,7 +185,6 @@ export function cors(options: CorsOptions = {}): Middleware {
       response.header('Access-Control-Allow-Credentials', 'true')
     }
 
-    const exposed = toHeaderValue(cfg.exposedHeaders)
     if (exposed) {
       response.header('Access-Control-Expose-Headers', exposed)
     }
