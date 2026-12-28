@@ -41,6 +41,7 @@ import type {
 
 const HYPERIN_CORE = Symbol.for('hyperin.core')
 const ACTIVE_REQUEST_CONTEXT = { active: true as const }
+const NOOP_NEXT = (): Promise<void> => Promise.resolve()
 
 export type HttpMethod =
   | 'GET'
@@ -1314,21 +1315,10 @@ class Hyperin {
       && this.#router.errorMiddlewares.length === 0
     ) {
       const fastHandler: Handler = match.fastHandler
-      let errorPromise: Promise<void> | null = null
       const fastContext = {
         request,
         response,
-        next: (error?: Error): Promise<void> => {
-          if (error) {
-            errorPromise ??= this.#runErrorMiddlewares(
-              error,
-              request,
-              response
-            )
-            return errorPromise
-          }
-          return Promise.resolve()
-        },
+        next: NOOP_NEXT,
         io: this.#websocketsHub ?? undefined
       }
 
@@ -1336,29 +1326,29 @@ class Hyperin {
       try {
         result = fastHandler(fastContext)
       } catch (err) {
-        return errorPromise
-          ?? this.#runErrorMiddlewares(err as Error, request, response)
+        return this.#runErrorMiddlewares(err as Error, request, response)
+      }
+
+      if (result === undefined) {
+        return
       }
 
       if (isPromiseLike(result)) {
         return Promise.resolve(result).then(
           (value) => {
-            if (errorPromise === null) {
+            if (value !== undefined && !response._sent) {
               this.#writeHandlerResult(response, value)
             }
-            return errorPromise ?? undefined
+            return undefined
           },
-          (err) => errorPromise
-            ?? this.#runErrorMiddlewares(err as Error, request, response)
+          (err) => this.#runErrorMiddlewares(err as Error, request, response)
         )
       }
 
-      if (errorPromise === null) {
+      if (!response._sent) {
         this.#writeHandlerResult(response, result)
-        return
       }
-
-      return errorPromise
+      return
     }
     const chain = match.chain
     const total = chain.length
