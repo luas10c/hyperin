@@ -107,14 +107,12 @@ function isAllowedMimeType(
   allowedMimeTypes: string[]
 ): boolean {
   const allowed = allowedMimeTypes.map((allowedMimeType) =>
-    normalizeMimeType(allowedMimeType)
-  )
+    normalizeMimeType(allowedMimeType))
   const receivedMimeTypes = getReceivedMimeTypes(mimetype)
 
   if (
     receivedMimeTypes.some((receivedMimeType) =>
-      allowed.includes(receivedMimeType)
-    )
+      allowed.includes(receivedMimeType))
   ) {
     return true
   }
@@ -139,14 +137,12 @@ function resolveFileMimeType(
   if (!allowedMimeTypes?.length) return receivedMimeTypes[0]
 
   const allowed = allowedMimeTypes.map((allowedMimeType) =>
-    normalizeMimeType(allowedMimeType)
-  )
+    normalizeMimeType(allowedMimeType))
 
   // istanbul ignore next -- allowlist mismatch is rejected before this point
   return (
     receivedMimeTypes.find((receivedMimeType) =>
-      allowed.includes(receivedMimeType)
-    ) ?? receivedMimeTypes[0]
+      allowed.includes(receivedMimeType)) ?? receivedMimeTypes[0]
   )
 }
 
@@ -534,8 +530,20 @@ export async function parseMultipart(
 
             if (part.filename !== null) {
               const fieldname = part.fieldname
-              const nextFieldSize = fieldFileSizes.get(fieldname) ?? 0
-              fieldFileSizes.set(fieldname, nextFieldSize + part.size)
+              const config = getNormalizedFieldConfig(fieldname, fieldConfigs)
+              const nextFieldSize = (fieldFileSizes.get(fieldname) ?? 0) + part.size
+              if (
+                config?.kind === 'array'
+                && config.maxFiles !== undefined
+                && config.maxFileSize !== undefined
+                && nextFieldSize > config.maxFileSize * config.maxFiles
+              ) {
+                fail(
+                  `Field "${fieldname}" exceeds total size limit of ${config.maxFileSize * config.maxFiles} bytes`,
+                  413
+                )
+              }
+              fieldFileSizes.set(fieldname, nextFieldSize)
               fieldFileCounts.set(
                 fieldname,
                 (fieldFileCounts.get(fieldname) ?? 0) + 1
