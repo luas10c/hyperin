@@ -14,7 +14,7 @@ import regexp from 'eslint-plugin-regexp'
 import jest from 'eslint-plugin-jest'
 
 export default defineConfig([
-  globalIgnores(['node_modules', 'dist', 'coverage']),
+  globalIgnores(['node_modules', 'dist', 'coverage', 'fumadocs']),
   js.configs.recommended,
   ts.configs.recommended,
   {
