@@ -1203,10 +1203,10 @@ class Hyperin {
 
     this.#activeRequests++
 
-    const request = rawRequest instanceof Request
+    const request = (rawRequest as Request)._hyperinPath !== undefined
       ? (rawRequest as Request)
       : attachRequestMethods(rawRequest)
-    const response = rawResponse instanceof Response
+    const response = (rawResponse as Response)._hyperinSent !== undefined
       ? (rawResponse as Response)
       : attachResponseMethods(rawResponse)
 
@@ -1269,8 +1269,22 @@ class Hyperin {
     }
 
     const rawUrl = request.url
-    const { path, rawQuery } = parseRequestTarget(rawUrl)
-    request.setParsedTarget(path, rawQuery)
+    let path: string
+    if (
+      rawUrl
+      && rawUrl.charCodeAt(0) === 47
+      && rawUrl.indexOf('?') === -1
+      && rawUrl.indexOf('#') === -1
+    ) {
+      path = rawUrl
+      request._hyperinPath = rawUrl
+      request._hyperinQuery = null
+      request._hyperinRawQuery = null
+    } else {
+      const parsed = parseRequestTarget(rawUrl)
+      path = parsed.path
+      request.setParsedTarget(path, parsed.rawQuery)
+    }
 
     const method = request.method!
     const match = this.#router.match(method, path)
