@@ -26,6 +26,7 @@ import {
   type CompiledTrustProxy,
   type TrustProxySetting
 } from './utils/trust-proxy'
+import { compileResponseSerializers } from './utils/json-serializer'
 import type {
   ApplyMiddleware,
   ApplyRouteOptions,
@@ -734,6 +735,18 @@ function buildRouteOptionHandlers(options: RouteSchemaOptions): Handler[] {
 
   if (Object.keys(operation).length > 0) {
     handlers.push(describeOperation(operation))
+  }
+
+  if (options.responses) {
+    const serializers = compileResponseSerializers(
+      options.responses as Record<string, unknown>
+    )
+    if (serializers) {
+      handlers.push(({ response, next }) => {
+        response._jsonSerializers = serializers
+        return next()
+      })
+    }
   }
 
   return handlers

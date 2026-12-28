@@ -1,6 +1,7 @@
 import { ServerResponse } from 'node:http'
 
 import type { Request } from './request'
+import type { JsonSerializer } from './utils/json-serializer'
 
 export interface CookieOptions {
   /**
@@ -212,6 +213,8 @@ export class Response extends ServerResponse<Request> {
   declare _sent: boolean
   /** @internal Tracks whether Content-Type has been set explicitly. */
   declare _hasContentType: boolean
+  /** @internal Precompiled JSON serializers keyed by HTTP status code. */
+  declare _jsonSerializers?: Map<number, JsonSerializer>
 
   constructor(request: Request) {
     super(request)
@@ -255,7 +258,8 @@ export class Response extends ServerResponse<Request> {
 
     let serialized: string
     try {
-      serialized = JSON.stringify(obj)
+      const serializer = this._jsonSerializers?.get(this.statusCode)
+      serialized = serializer ? serializer(obj) : JSON.stringify(obj)
     } catch {
       serialized = JSON.stringify({
         statusCode: 500,
