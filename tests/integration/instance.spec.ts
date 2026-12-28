@@ -2529,39 +2529,59 @@ describe('graceful exit matrix', () => {
 
   it('tracks in-flight requests while shutting down', async () => {
     const app = hyperin()
-    let release: (() => void) | undefined
+    let release!: () => void
+    let started!: () => void
+    const requestStarted = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    const requestReleased = new Promise<void>((resolve) => {
+      release = resolve
+    })
 
-    app.get('/held', ({ response }) => {
-      void new Promise<void>((resolveDelay) => {
-        setTimeout(resolveDelay, 60)
-      }).then(() => {
-        response.text('late')
-      })
-      return new Promise<void>((resolveHold) => {
-        release = resolveHold
-      }).then(() => undefined)
+    app.get('/held', async ({ response }) => {
+      started()
+      await requestReleased
+      response.text('done')
     })
 
     const server = app.listen(0)
     await new Promise<void>((resolve) => server.once('listening', resolve))
     const port = (server.address() as AddressInfo).port
 
-    const pending = fetch('http://127.0.0.1:' + port + '/held').catch(
-      () => 'aborted'
-    )
-
-    await new Promise((resolve) => setTimeout(resolve, 10))
-
-    const shutdownPromise = app.shutdown({ timeout: 500 })
-    release?.()
-
-    const [outcome] = await Promise.all([pending, shutdownPromise])
-    void outcome
-
-    await new Promise<void>((resolve) => {
-      server.close(() => resolve())
-      server.closeAllConnections()
+    const pending = new Promise<number>((resolve, reject) => {
+      const req = sendHttpRequest(
+        {
+          method: 'GET',
+          host: '127.0.0.1',
+          port,
+          path: '/held',
+          agent: false
+        },
+        (res) => {
+          res.resume()
+          res.on('end', () => resolve(res.statusCode ?? 0))
+        }
+      )
+      req.on('error', reject)
+      req.end()
     })
+
+    try {
+      await requestStarted
+      const shutdownPromise = app.shutdown({ timeout: 500 })
+      release()
+
+      const [status] = await Promise.all([pending, shutdownPromise])
+      expect(status).toBe(200)
+    } finally {
+      release()
+      if (server.listening) {
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve())
+          server.closeAllConnections()
+        })
+      }
+    }
   })
 })
 
@@ -2615,42 +2635,5 @@ describe('graceful exit matrix', () => {
     } finally {
       exitSpy.mockRestore()
     }
-  })
-
-  it('tracks in-flight requests while shutting down', async () => {
-    const app = hyperin()
-    let releaseHeld: (() => void) | undefined
-
-    app.get('/held', ({ response }) => {
-      void new Promise<void>((resolveDelay) => {
-        setTimeout(resolveDelay, 60)
-      }).then(() => {
-        response.text('late')
-      })
-      return new Promise<void>((resolveHold) => {
-        releaseHeld = resolveHold
-      }).then(() => undefined)
-    })
-
-    const server = app.listen(0)
-    await new Promise<void>((resolve) => server.once('listening', resolve))
-    const port = (server.address() as AddressInfo).port
-
-    const pending = fetch('http://127.0.0.1:' + port + '/held').catch(
-      () => 'aborted'
-    )
-
-    await new Promise((resolve) => setTimeout(resolve, 10))
-
-    const shutdownPromise = app.shutdown({ timeout: 500 })
-    releaseHeld?.()
-
-    const [outcome] = await Promise.all([pending, shutdownPromise])
-    void outcome
-
-    await new Promise<void>((resolve) => {
-      server.close(() => resolve())
-      server.closeAllConnections()
-    })
   })
 })

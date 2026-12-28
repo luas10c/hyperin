@@ -1188,11 +1188,22 @@ describe('WebSockets integration', () => {
     it('emits error events to attached listeners on abrupt resets', async () => {
       const { io, port } = await track(startApp())
       const seenErrors: Error[] = []
+      let resolveError!: () => void
+      const errorSeen = new Promise<void>((resolve) => {
+        resolveError = resolve
+      })
+      const closed: Promise<void>[] = []
 
       io.ws('/reset-listener', ({ ws }) => {
-        ws.on('error', (error: Error) => seenErrors.push(error))
+        ws.on('error', (error: Error) => {
+          seenErrors.push(error)
+          resolveError()
+        })
+        closed.push(new Promise<void>((resolve) => ws.on('close', () => resolve())))
       })
-      io.ws('/reset-silent', () => {})
+      io.ws('/reset-silent', ({ ws }) => {
+        closed.push(new Promise<void>((resolve) => ws.on('close', () => resolve())))
+      })
 
       const listener = await TestWsClient.connect(port, '/reset-listener')
       const silent = await TestWsClient.connect(port, '/reset-silent')
@@ -1200,11 +1211,9 @@ describe('WebSockets integration', () => {
       listener.socket.resetAndDestroy?.()
       silent.socket.resetAndDestroy?.()
 
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await Promise.all([errorSeen, ...closed])
 
       expect(seenErrors.length).toBeGreaterThan(0)
-
-      await new Promise((resolve) => setTimeout(resolve, 20))
       expect(
         io.clients().filter((ws) => ws.readyState === WebSocket.OPEN).length
       ).toBe(0)
@@ -1212,12 +1221,18 @@ describe('WebSockets integration', () => {
 
     it('fails safely without error listeners and still cleans up', async () => {
       const { io, port } = await track(startApp())
-      io.ws('/rsv-silent', () => {})
+      let wsClosed!: () => void
+      const closed = new Promise<void>((resolve) => {
+        wsClosed = resolve
+      })
+      io.ws('/rsv-silent', ({ ws }) => {
+        ws.on('close', () => wsClosed())
+      })
 
       const client = await TestWsClient.connect(port, '/rsv-silent')
       client.socket.resetAndDestroy?.()
 
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await closed
 
       expect(client.socket.destroyed).toBe(true)
     })
@@ -1421,17 +1436,22 @@ describe('WebSockets integration', () => {
       io.broadcast('no listeners yet')
 
       let wsA: WebSocket | undefined
+      let resolveWsA!: () => void
+      const wsAReady = new Promise<void>((resolve) => {
+        resolveWsA = resolve
+      })
 
       io.ws('/mixed', ({ ws }) => {
         if (!wsA) {
           wsA = ws
           ws.close(1000, 'first goes away')
+          resolveWsA()
         }
       })
 
       const silent = await connectSilent(port, '/mixed')
 
-      await new Promise((resolve) => setTimeout(resolve, 60))
+      await wsAReady
 
       expect(wsA!.readyState).toBe(WebSocket.CLOSING)
 
@@ -1454,16 +1474,26 @@ describe('WebSockets integration', () => {
     it('reports handler errors after the client already disconnected', async () => {
       const { io, port } = await track(startApp())
 
+      let handlerDone!: () => void
+      const done = new Promise<void>((resolve) => {
+        handlerDone = resolve
+      })
+
       io.ws('/late-boom', async ({ ws }) => {
-        await new Promise((resolve) => setTimeout(resolve, 30))
-        if (ws.readyState === WebSocket.OPEN) ws.send('never arrives')
-        throw new Error('too late')
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 5))
+          if (ws.readyState === WebSocket.OPEN) ws.send('never arrives')
+          throw new Error('too late')
+        } finally {
+          handlerDone()
+        }
       })
 
       const client = await TestWsClient.connect(port, '/late-boom')
       client.socket.resetAndDestroy?.()
 
-      await new Promise((resolve) => setTimeout(resolve, 80))
+      await done
+      await new Promise((resolve) => setTimeout(resolve, 5))
 
       expect(true).toBe(true)
     })
@@ -1775,7 +1805,7 @@ describe('WebSockets integration', () => {
           server.closeAllConnections()
         })
       })
-      const { port } = server.address() as AddressInfo
+      const { port } = server.address() as AddressInfo;
 
       await httpGet(port, `/early`)
       expect(hubFromRoute).toBe(io)
@@ -1901,43 +1931,57 @@ describe('WebSockets integration', () => {
     it('listens to targeted client events through io.to(ids).on', async () => {
       const { io, port } = await track(startApp({ heartbeatInterval: 0 }))
       let idA = ''
+      let resolveIdA!: () => void
+      const idAReady = new Promise<void>((resolve) => {
+        resolveIdA = resolve
+      })
 
       io.ws('/tap-a', ({ ws }) => {
         idA = ws.id
+        resolveIdA()
       })
       io.ws('/tap-b', () => {})
 
       const clientA = await TestWsClient.connect(port, '/tap-a')
       const clientB = await TestWsClient.connect(port, '/tap-b')
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await idAReady
 
       const seenFromA: Array<{ text: string, isBinary: boolean }> = []
       let closeCodeFromA = -1
+      let resolveMessage!: () => void
+      const messageSeen = new Promise<void>((resolve) => {
+        resolveMessage = resolve
+      })
+      let resolveClose!: () => void
+      const closeSeen = new Promise<void>((resolve) => {
+        resolveClose = resolve
+      })
 
       io.to(idA).on(
         'message',
         (data: Buffer, isBinary: boolean) => {
           seenFromA.push({ text: data.toString('utf8'), isBinary })
+          resolveMessage()
         }
       )
       io.to(idA).on('close', (code: number) => {
         closeCodeFromA = code
+        resolveClose()
       })
 
       clientA.sendText('tapped')
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await messageSeen
 
       expect(seenFromA).toEqual([
         { text: 'tapped', isBinary: false }
       ])
 
       clientB.sendText('from-b')
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise((resolve) => setTimeout(resolve, 10))
       expect(seenFromA.length).toBe(1)
 
       clientA.close(4321)
-      await clientA.expectClose()
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await Promise.all([clientA.expectClose(), closeSeen])
 
       expect(closeCodeFromA).toBe(4321)
 
