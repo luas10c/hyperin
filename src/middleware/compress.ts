@@ -239,6 +239,7 @@ export function compress(options: CompressOptions = {}): Middleware {
 
     const originalWrite = response.write.bind(response)
     const originalEnd = response.end.bind(response)
+    response._compress = true
 
     let buffered: Buffer[] = []
     let bufferedLength = 0

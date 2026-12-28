@@ -10,36 +10,38 @@ function createResponse() {
   const end = jest
     .fn<(chunk?: string | Buffer) => Response>()
     .mockReturnValue(response)
+  const writeHead = jest
+    .fn<(...args: unknown[]) => Response>()
+    .mockReturnValue(response)
 
   response.end = end as typeof response.end
+  response.writeHead = writeHead as typeof response.writeHead
 
-  return { response, end }
+  return { response, end, writeHead }
 }
 
 describe('Response', () => {
   it('send serializes objects as json', () => {
-    const { response, end } = createResponse()
+    const { response, end, writeHead } = createResponse()
 
     response.send({ ok: true })
 
-    expect(response.getHeader('Content-Type')).toBe(
-      'application/json; charset=utf-8'
-    )
-    expect(response.getHeader('Content-Length')).toBe(
-      Buffer.byteLength(JSON.stringify({ ok: true }))
-    )
+    expect(writeHead).toHaveBeenCalledWith(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(JSON.stringify({ ok: true }))
+    })
     expect(end).toHaveBeenCalledWith(JSON.stringify({ ok: true }))
   })
 
   it('text calculates utf-8 content length for non-ascii payloads', () => {
-    const { response } = createResponse()
+    const { response, writeHead } = createResponse()
 
     response.text('olá')
 
-    expect(response.getHeader('Content-Type')).toBe('text/plain; charset=utf-8')
-    expect(response.getHeader('Content-Length')).toBe(
-      Buffer.byteLength('olá', 'utf8')
-    )
+    expect(writeHead).toHaveBeenCalledWith(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': Buffer.byteLength('olá', 'utf8')
+    })
   })
 
   it('cookie appends multiple set-cookie headers and clearCookie expires values', () => {
@@ -93,14 +95,17 @@ describe('Response', () => {
   })
 
   it('ignores subsequent body writes after the response was sent', () => {
-    const { response, end } = createResponse()
+    const { response, end, writeHead } = createResponse()
 
     response.send('first')
     response.json({ ok: false })
 
     expect(end).toHaveBeenCalledTimes(1)
     expect(end).toHaveBeenCalledWith('first')
-    expect(response.getHeader('Content-Type')).toBe('text/plain; charset=utf-8')
+    expect(writeHead).toHaveBeenCalledWith(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': 5
+    })
   })
 
   it('preserves a custom content-type set with header before send', () => {
@@ -175,15 +180,18 @@ describe('Response', () => {
   })
 
   it('json handles circular references gracefully', () => {
-    const { response, end } = createResponse()
+    const { response, end, writeHead } = createResponse()
     const circular: Record<string, unknown> = {}
     circular.self = circular
 
     response.json(circular)
 
     expect(response.statusCode).toBe(500)
-    expect(response.getHeader('Content-Type')).toBe(
-      'application/json; charset=utf-8'
+    expect(writeHead).toHaveBeenCalledWith(
+      500,
+      expect.objectContaining({
+        'Content-Type': 'application/json; charset=utf-8'
+      })
     )
     const body = JSON.parse(end.mock.calls[0][0] as string)
     expect(body).toEqual({

@@ -49,6 +49,7 @@ type CookieTuple = [name: string, value: string, options?: CookieOptions]
 type ResponseWithSent = ServerResponse & {
   _sent?: boolean
   _hasContentType?: boolean
+  _compress?: boolean
 }
 
 /** Direct boolean flag instead of a state object reached through a symbol on
@@ -57,6 +58,7 @@ function initSentFlag(response: ResponseWithSent): void {
   if (response._sent === undefined) {
     response._sent = false
     response._hasContentType = false
+    response._compress = false
   }
 }
 
@@ -122,8 +124,18 @@ function endWithStringBody(
     return endWithoutBody(response)
   }
 
-  // Bypass the `Response.setHeader` override directly for internal header
-  // writes to avoid extra `isContentTypeHeader()` checks per reply.
+  // Use a single writeHead call when compression middleware is not intercepting
+  // `response.end` and no explicit Content-Type header was already set.
+  if (!response._compress && !response._hasContentType) {
+    response.writeHead(response.statusCode, {
+      'Content-Type': contentType,
+      'Content-Length': byteLength(value)
+    })
+    response.end(value)
+    response._sent = true
+    return response
+  }
+
   if (!response._hasContentType) {
     ServerResponse.prototype.setHeader.call(response, 'Content-Type', contentType)
   }
@@ -213,6 +225,8 @@ export class Response extends ServerResponse<Request> {
   declare _sent: boolean
   /** @internal Tracks whether Content-Type has been set explicitly. */
   declare _hasContentType: boolean
+  /** @internal Set by compress middleware while intercepting `response.end`. */
+  declare _compress: boolean
   /** @internal Precompiled JSON serializers keyed by HTTP status code. */
   declare _jsonSerializers?: Map<number, JsonSerializer>
 
@@ -220,6 +234,7 @@ export class Response extends ServerResponse<Request> {
     super(request)
     this._sent = false
     this._hasContentType = false
+    this._compress = false
   }
 
   override setHeader(
