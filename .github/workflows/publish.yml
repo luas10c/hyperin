@@ -7,9 +7,7 @@ on:
   push:
     tags:
       - 'v*'
-  release:
-    types:
-      - released
+      - '[0-9]*'
 
 permissions:
   id-token: write
@@ -17,8 +15,10 @@ permissions:
 
 jobs:
   build:
-    if: github.event.release.target_commitish == 'main'
     runs-on: ubuntu-latest
+
+    env:
+      TAG: ${{ github.ref_name }}
 
     steps:
       - uses: actions/checkout@v7
@@ -27,13 +27,137 @@ jobs:
         with:
           node-version: 26.x
           cache: 'npm'
-      - run: npm ci
-      - run: npm run build --if-present
-      - run: |
-          TAG="${{ github.event.release.tag_name }}"
 
-          if [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$ ]]; then
-            npm publish --provenance --access public --tag "${BASH_REMATCH[1]}"
+      - name: Check release version matches
+        run: |
+          TAG_VERSION="${TAG#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag $TAG_VERSION does not match package.json $PKG_VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build package
+        run: npm run build --if-present
+
+      - name: Publish package
+        run: npm publish --provenance --access public
+
+      - name: Generate release notes
+        run: |
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="${PREV_TAG}..${TAG}"
           else
-            npm publish --provenance --access public
+            RANGE="${TAG}"
+          fi
+
+          git log "$RANGE" --no-merges --pretty=format:"%s" > commits.txt
+
+          PREV_TAG="$PREV_TAG" node <<'NODE'
+          const fs = require('node:fs')
+
+          const prevTag = process.env.PREV_TAG
+          const tag = process.env.TAG
+          const packageName = require('./package.json').name
+
+          const lines = fs.readFileSync('commits.txt', 'utf8')
+            .split(/\r?\n/)
+            .filter(Boolean)
+
+          const sections = {
+            Added: [],
+            Performance: [],
+            Improved: [],
+            Fixed: [],
+            Other: []
+          }
+
+          const typeMap = {
+            feat: 'Added',
+            perf: 'Performance',
+            refactor: 'Improved',
+            style: 'Improved',
+            fix: 'Fixed'
+          }
+
+          const cap = s => s.charAt(0).toUpperCase() + s.slice(1)
+
+          for (const line of lines) {
+            const match = /^(\w+)(?:\(([^)]+)\))?!?:\s*(.+)$/.exec(line)
+
+            if (!match) {
+              sections.Other.push(`- ${line}`)
+              continue
+            }
+
+            const section = typeMap[match[1].toLowerCase()]
+
+            if (!section) {
+              sections.Other.push(`- ${line}`)
+              continue
+            }
+
+            const scope = match[2]
+            const message = cap(match[3].trim())
+
+            sections[section].push(
+              scope ? `- **${scope}**: ${message}` : `- ${message}`
+            )
+          }
+
+          const output = []
+
+          output.push(
+            prevTag
+              ? `## ${packageName} — Full Changelog (${prevTag} → ${tag})`
+              : `## ${packageName} — Release ${tag}`
+          )
+
+          output.push('')
+
+          let hasEntries = false
+
+          for (const [title, items] of Object.entries(sections)) {
+            if (!items.length) continue
+
+            hasEntries = true
+            output.push(`### ${title}`)
+            output.push(...items)
+            output.push('')
+          }
+
+          if (!hasEntries && lines.length) {
+            output.push('### Changes')
+            for (const line of lines) output.push(`- ${line}`)
+            output.push('')
+          }
+
+          if (!lines.length) {
+            output.push('### Changes')
+            output.push('- Initial release or no commit messages found.')
+            output.push('')
+          }
+
+          fs.writeFileSync('release-notes.md', output.join('\n') + '\n')
+          NODE
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --notes-file release-notes.md \
+              --draft=false
+          else
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --verify-tag
           fi
