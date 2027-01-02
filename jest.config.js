@@ -2,7 +2,10 @@ import { defineConfig } from 'jest'
 
 export default defineConfig({
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
-  extensionsToTreatAsEsm: ['.ts', '.tsx'],
+  collectCoverageFrom: [
+    '<rootDir>/src/**/*.ts',
+    '!<rootDir>/src/**/index.ts'
+  ],
   coverageThreshold: {
     global: {
       branches: 95,
@@ -12,7 +15,6 @@ export default defineConfig({
     }
   },
   testMatch: ['**/*.spec.ts', '**/*.test.ts', '**/*.spec.tsx', '**/*.test.tsx'],
-  testPathIgnorePatterns: ['/node_modules/', '/fumadocs/'],
   transform: {
     '^.+\\.(t|j)sx?$': ['@oxsun/jest', { sourcemap: false }]
   },
