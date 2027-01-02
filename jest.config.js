@@ -16,10 +16,7 @@ export default defineConfig({
   },
   testMatch: ['**/*.spec.ts', '**/*.test.ts', '**/*.spec.tsx', '**/*.test.tsx'],
   transform: {
-    '^.+\\.(t|j)sx?$': ['@oxsun/jest', { sourcemap: false }]
+    '^.+\\.(t|j)sx?$': ['@oxsun/jest', { jsc: { paths: { '#/*': ['./src/*'], '@/*': ['./src/*'] } }, sourcemap: false }]
   },
-  moduleNameMapper: {
-    '^#/(.+)$': '<rootDir>/src/$1',
-    '^@/(.+)$': '<rootDir>/src/$1'
-  }
+  moduleNameMapper: {}
 })
