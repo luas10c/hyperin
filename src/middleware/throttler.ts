@@ -442,7 +442,7 @@ function resolveMessageSync(
   message: RateLimitOptions['message']
 ): MaybePromise<string | Record<string, unknown>> {
   if (typeof message === 'function') return message(request, response)
-  return message ?? 'Too Many Requests'
+  return message ?? 'Too many requests'
 }
 
 function sendRateLimitHeaders(
@@ -530,10 +530,16 @@ export function throttler(options: RateLimitOptions = {}): Middleware {
 
         const body
           = typeof message === 'string'
-            ? {
-                statusCode,
-                message
-              }
+            ? options.message === undefined
+              ? {
+                  statusCode,
+                  code: 'TOO_MANY_ATTEMPTS',
+                  message
+                }
+              : {
+                  statusCode,
+                  message
+                }
             : message
 
         response.status(statusCode).json(body)

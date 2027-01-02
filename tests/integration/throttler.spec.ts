@@ -33,7 +33,8 @@ describe('throttler middleware', () => {
     expect(third.body).toEqual(
       expect.objectContaining({
         statusCode: 429,
-        message: 'Too Many Requests'
+        code: 'TOO_MANY_ATTEMPTS',
+        message: 'Too many requests'
       })
     )
     expect(third.headers['retry-after']).toBeDefined()
