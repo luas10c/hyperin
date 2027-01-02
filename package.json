@@ -9,10 +9,7 @@
     "secure"
   ],
   "files": [
-    "dist",
-    "README.md",
-    "LICENSE",
-    "package.json"
+    "dist"
   ],
   "types": "./dist/instance.d.ts",
   "exports": {
@@ -84,6 +81,9 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
   },
+  "engines": {
+    "node": ">=20.11.0"
+  },
   "author": {
     "name": "Luciano Alves",
     "url": "https://github.com/luas10c"
@@ -94,9 +94,6 @@
   },
   "bugs": {
     "url": "https://github.com/luas10c/hyperin/issues"
-  },
-  "engines": {
-    "node": ">=20.11.0"
   },
   "license": "MIT"
 }
