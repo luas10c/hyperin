@@ -162,6 +162,9 @@ function createValidationMiddleware(
 
       if (!outcome.ok) {
         return void response.status(422).json({
+          statusCode: 422,
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
           errors: normalizeValidationErrors(outcome.details)
         })
       }

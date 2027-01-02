@@ -33,6 +33,9 @@ describe('validate middleware', () => {
 
     expect(response.status).toBe(422)
     expect(response.body).toEqual({
+      statusCode: 422,
+      code: 'VALIDATION_ERROR',
+      message: 'Validation failed',
       errors: [{ message: 'Expected object' }]
     })
   })
