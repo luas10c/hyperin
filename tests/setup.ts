@@ -8,7 +8,10 @@ import http from 'node:http'
 // connections are active, but stops idle ones from blocking worker shutdown.
 const originalListen = http.Server.prototype.listen
 
-http.Server.prototype.listen = function unrefedListen(...args: unknown[]) {
+http.Server.prototype.listen = function unrefedListen(
+  this: http.Server,
+  ...args: unknown[]
+) {
   const result = (originalListen as (...a: unknown[]) => unknown).apply(
     this,
     args
