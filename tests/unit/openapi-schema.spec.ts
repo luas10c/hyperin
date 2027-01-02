@@ -12,8 +12,7 @@ import {
   apiKeyAuth,
   cookieAuth,
   oauth2Auth,
-  withHeader,
-  openapi,
+  withHeader
 } from '#/openapi/index'
 
 // Acessa os exports internos para garantir cobertura de declaração

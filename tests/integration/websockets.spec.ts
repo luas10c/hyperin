@@ -297,7 +297,6 @@ class TestWsClient {
       frame = await this.nextFrame(timeoutMs)
     }
 
-    // eslint-disable-next-line jest/no-standalone-expect -- shared assertion helper
     expect(frame.opcode).toBe(OP_CLOSE)
 
     const code = frame.payload.length >= 2
@@ -1805,7 +1804,7 @@ describe('WebSockets integration', () => {
           server.closeAllConnections()
         })
       })
-      const { port } = server.address() as AddressInfo;
+      const { port } = server.address() as AddressInfo
 
       await httpGet(port, `/early`)
       expect(hubFromRoute).toBe(io)

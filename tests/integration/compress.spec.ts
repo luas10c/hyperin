@@ -1232,7 +1232,6 @@ describe('compress middleware coverage additions', () => {
   })
 })
 
-
 describe('compress encoding selection internals', () => {
   it('treats missing accept-encoding as no compression', async () => {
     const app = hyperin()
@@ -1315,8 +1314,6 @@ describe('compress encoding selection internals', () => {
   })
 })
 
-
-
 describe('compress bare end variants', () => {
   it('flushes buffered data on argument-less end()', async () => {
     const app = hyperin()
@@ -1339,7 +1336,6 @@ describe('compress bare end variants', () => {
   })
 })
 
-
 describe('compress passthrough write variants', () => {
   it('handles write with and without callbacks below threshold', async () => {
     const app = hyperin()
@@ -1361,7 +1357,6 @@ describe('compress passthrough write variants', () => {
     expect(res.headers['content-encoding']).toBeUndefined()
   })
 })
-
 
 describe('compress passthrough callback only', () => {
   it('routes write through original when below threshold with callback', async () => {

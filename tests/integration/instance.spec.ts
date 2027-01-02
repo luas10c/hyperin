@@ -448,8 +448,7 @@ describe('Instance integration', () => {
       'trust proxy hop count must be a non-negative integer'
     )
     expect(() =>
-      app.set('trust proxy', '127.0.0.1' as unknown as never)
-    ).toThrow('Invalid value for trust proxy')
+      app.set('trust proxy', '127.0.0.1' as unknown as never)).toThrow('Invalid value for trust proxy')
   })
 
   it('shutdown closes the public server instance', async () => {
@@ -515,8 +514,7 @@ describe('Instance integration', () => {
               resolve({
                 status: res.statusCode ?? 0,
                 body: Buffer.concat(chunks).toString('utf8')
-              })
-            )
+              }))
           }
         )
         req.on('error', reject)
@@ -918,8 +916,7 @@ describe('Instance integration', () => {
         const chunks: Buffer[] = []
         res.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
         res.on('end', () =>
-          callback(null, Buffer.concat(chunks).toString('utf8'))
-        )
+          callback(null, Buffer.concat(chunks).toString('utf8')))
         res.on('error', callback)
       })
 
@@ -962,8 +959,7 @@ describe('Instance integration', () => {
                 resolve({
                   status: res.statusCode ?? 0,
                   body: Buffer.concat(chunks).toString('utf8')
-                })
-              )
+                }))
             }
           )
 
@@ -2361,7 +2357,6 @@ describe('instance clientError edge cases', () => {
   })
 })
 
-
 describe('parseRequestTarget unit', () => {
   it('defaults empty and missing urls to root', () => {
     expect(parseRequestTarget(undefined)).toEqual({ path: '/', rawQuery: null })
@@ -2456,7 +2451,6 @@ describe('schema-only route registration', () => {
     expect(entry![2].length).toBeGreaterThan(0)
   })
 })
-
 
 describe('attachServer rebinding', () => {
   it('binds fresh servers and short-circuits identical rebinds', async () => {
@@ -2585,7 +2579,6 @@ describe('graceful exit matrix', () => {
   })
 })
 
-
 describe('parseRequestTarget query-only urls', () => {
   it('defaults path when only a query is present', () => {
     expect(parseRequestTarget('?q=1')).toEqual({
@@ -2594,7 +2587,6 @@ describe('parseRequestTarget query-only urls', () => {
     })
   })
 })
-
 
 describe('graceful exit matrix', () => {
   it('exits with timeout code when the listener hangs past the deadline', async () => {

@@ -58,8 +58,8 @@ type MultipartFieldRules = {
   mimeTypes?: string[]
 }
 
-export type MultipartFieldConfig
-  = | ({
+export type MultipartFieldConfig =
+  | ({
     kind: 'single'
     /**
        * Maximum size, in bytes, allowed for the single file in this field.

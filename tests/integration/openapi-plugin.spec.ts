@@ -6,7 +6,7 @@ import {
   openapi,
   model,
   describeOperation,
-  describeRequestParameters,
+  describeRequestParameters
 } from '#/openapi/index'
 
 describe('openapi plugin integration', () => {

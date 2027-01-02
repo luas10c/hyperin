@@ -24,13 +24,13 @@ export type MaybePromise<T> = T | Promise<T>
 
 export type NextFunction = (error?: Error) => void | Promise<void>
 
-export type HandlerReturn
-  = | void
-    | undefined
-    | string
-    | unknown[]
-    | Record<string, unknown>
-    | Promise<void | undefined | string | unknown[] | Record<string, unknown>>
+export type HandlerReturn =
+  | void
+  | undefined
+  | string
+  | unknown[]
+  | Record<string, unknown>
+  | Promise<void | undefined | string | unknown[] | Record<string, unknown>>
 
 export interface HandlerContext<TRequest extends Request = Request> {
   request: TRequest

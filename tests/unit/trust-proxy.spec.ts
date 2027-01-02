@@ -624,7 +624,6 @@ describe('trust proxy ipv6 compression', () => {
   })
 })
 
-
 describe('normalizeIp ipv6 group filling', () => {
   it('expands compressed ipv6 forms filling missing groups', () => {
     const fullForm = normalizeIp('2001:0db8:0000:0000:0000:0000:0000:0001')
@@ -634,8 +633,6 @@ describe('normalizeIp ipv6 group filling', () => {
     expect(compressed).toBeTruthy()
   })
 })
-
-
 
 describe('normalizeIp uncompressed full form', () => {
   it('parses full eight-group addresses without filling', async () => {

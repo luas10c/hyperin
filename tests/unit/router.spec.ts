@@ -471,7 +471,6 @@ describe('RadixRouter', () => {
   })
 })
 
-
 describe('router coverage gaps', () => {
   it('falls back to GET handlers for HEAD on dynamic routes', () => {
     const router = new RadixRouter()
@@ -529,8 +528,6 @@ describe('router coverage gaps', () => {
   })
 })
 
-
-
 describe('router error-source scan edges', () => {
   it('ignores sources without parentheses entirely', () => {
     const router = new RadixRouter()
@@ -544,7 +541,6 @@ describe('router error-source scan edges', () => {
     expect(router.errorMiddlewares.length).toBe(0)
   })
 })
-
 
 describe('router dynamic method mismatch', () => {
   it('returns null for unmatched methods on dynamic nodes', () => {

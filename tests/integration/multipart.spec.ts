@@ -65,8 +65,7 @@ async function sendRawMultipart(
             resolve({
               status: res.statusCode ?? 0,
               body: Buffer.concat(chunks).toString('utf8')
-            })
-          )
+            }))
         }
       )
 
@@ -1083,8 +1082,7 @@ describe('multipart middleware', () => {
                 resolve({
                   status: res.statusCode ?? 0,
                   body: Buffer.concat(chunks).toString('utf8')
-                })
-              )
+                }))
             }
           )
 
@@ -1155,8 +1153,7 @@ describe('multipart middleware', () => {
                 resolve({
                   status: res.statusCode ?? 0,
                   body: Buffer.concat(buffers).toString('utf8')
-                })
-              )
+                }))
             }
           )
 
@@ -1916,7 +1913,6 @@ describe('multipart resolver and header limit branches', () => {
     expect([413, 400]).toContain(res.status)
   })
 })
-
 
 describe('multipart maxHeaderSize break path', () => {
   it('breaks header parsing when buffer exceeds maxHeaderSize', async () => {

@@ -10,71 +10,71 @@ function getOpenAPISlug(url: string): string {
   return name || 'openapi'
 }
 
-export type ScalarTheme
-  = | 'default'
-    | 'alternate'
-    | 'moon'
-    | 'purple'
-    | 'solarized'
-    | 'bluePlanet'
-    | 'deepSpace'
-    | 'saturn'
-    | 'kepler'
-    | 'elysiajs'
-    | 'fastify'
-    | 'mars'
-    | 'laserwave'
-    | 'none'
+export type ScalarTheme =
+  | 'default'
+  | 'alternate'
+  | 'moon'
+  | 'purple'
+  | 'solarized'
+  | 'bluePlanet'
+  | 'deepSpace'
+  | 'saturn'
+  | 'kepler'
+  | 'elysiajs'
+  | 'fastify'
+  | 'mars'
+  | 'laserwave'
+  | 'none'
 
 export type ScalarLayout = 'modern' | 'classic'
 
 export type ScalarDeveloperToolsVisibility = 'never' | 'always' | 'localhost'
 
-export type ScalarDocumentDownloadType
-  = | 'none'
-    | 'yaml'
-    | 'json'
-    | 'both'
-    | 'direct'
+export type ScalarDocumentDownloadType =
+  | 'none'
+  | 'yaml'
+  | 'json'
+  | 'both'
+  | 'direct'
 
 export type ScalarOperationTitleSource = 'summary' | 'path'
 
-export type ScalarSearchHotKey
-  = | 'a'
-    | 'b'
-    | 'c'
-    | 'd'
-    | 'e'
-    | 'f'
-    | 'g'
-    | 'h'
-    | 'i'
-    | 'j'
-    | 'k'
-    | 'l'
-    | 'm'
-    | 'n'
-    | 'o'
-    | 'p'
-    | 'q'
-    | 'r'
-    | 's'
-    | 't'
-    | 'u'
-    | 'v'
-    | 'w'
-    | 'x'
-    | 'y'
-    | 'z'
+export type ScalarSearchHotKey =
+  | 'a'
+  | 'b'
+  | 'c'
+  | 'd'
+  | 'e'
+  | 'f'
+  | 'g'
+  | 'h'
+  | 'i'
+  | 'j'
+  | 'k'
+  | 'l'
+  | 'm'
+  | 'n'
+  | 'o'
+  | 'p'
+  | 'q'
+  | 'r'
+  | 's'
+  | 't'
+  | 'u'
+  | 'v'
+  | 'w'
+  | 'x'
+  | 'y'
+  | 'z'
 
 export type ScalarOrderSchemaPropertiesBy = 'alpha' | 'preserve'
 
 export type ScalarDocumentContent = string | null | Record<string, unknown>
 
-export type ScalarPreferredSecurityScheme
-  = | string
-    | (string | string[])[]
-    | null
+export type ScalarPreferredSecurityScheme =
+  | string
+  | (string | string[])[]
+  | null
 
 export interface ScalarAuthenticationSecurityScheme {
   value?: string

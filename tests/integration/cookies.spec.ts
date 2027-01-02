@@ -269,7 +269,7 @@ describe('cookies middleware', () => {
       next()
     })
     app.get('/me', ({ response }) => {
-      response.json({ cookies: ({} as Record<string, string>) })
+      response.json({ cookies: {} as Record<string, string> })
     })
 
     const response = await request(app)
@@ -313,8 +313,8 @@ describe('cookies middleware', () => {
     })
     app.get('/me', ({ response: res }) => {
       res.json({
-        cookies: ({} as Record<string, string>),
-        signedCookies: ({} as Record<string, string>)
+        cookies: {} as Record<string, string>,
+        signedCookies: {} as Record<string, string>
       })
     })
 

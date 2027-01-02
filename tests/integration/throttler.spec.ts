@@ -853,5 +853,4 @@ describe('throttler middleware', () => {
     const response: Response = await request(app).get('/test')
     expect(response.status).toBe(200)
   })
-
 })

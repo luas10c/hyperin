@@ -1,22 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
-import request from 'supertest'
-import hyperin from '#/instance'
 
-import {
-  schemaToOpenAPI,
-  getOpenAPIDocument,
-  clearOpenAPIRegistry,
-  model,
-  openapi,
-  describeOperation,
-  describeRequestParameters,
-  bearerAuth,
-  basicAuth,
-  apiKeyAuth,
-  cookieAuth,
-  oauth2Auth,
-  withHeader,
-} from '#/openapi/index'
+import { schemaToOpenAPI } from '#/openapi/index'
 import type { OpenAPIRegistryState } from '#/openapi/openapi'
 
 // Importa o módulo para garantir execução das declarações @internal
@@ -57,4 +41,3 @@ describe('schemaToOpenAPI string references', () => {
     expect(schemaToOpenAPI(true)).toEqual({ type: 'object' })
   })
 })
-

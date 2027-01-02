@@ -872,15 +872,12 @@ describe('serve-static coverage gaps', () => {
   })
 })
 
-
 describe('static utils exports', () => {
   it('ships the extension mime map', () => {
     expect(mimeTypes['.html']).toBe('text/html; charset=utf-8')
     expect(Object.keys(mimeTypes).length).toBeGreaterThan(5)
   })
 })
-
-
 
 describe('serve-static invalid range micro-cases', () => {
   const buildRangeApp = () => {

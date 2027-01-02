@@ -122,10 +122,10 @@ function draft07OnlyObjectSchema(
   }
 }
 
-type TestSchema
-  = | ReturnType<typeof stringSchema>
-    | ReturnType<typeof optionalStringSchema>
-    | ReturnType<typeof numberSchema>
+type TestSchema =
+  | ReturnType<typeof stringSchema>
+  | ReturnType<typeof optionalStringSchema>
+  | ReturnType<typeof numberSchema>
 
 function objectSchema(
   properties: Record<string, TestSchema>,
@@ -2002,25 +2002,21 @@ describe('OpenAPI integration', () => {
 
   it('documents multipart field with maxFiles exceeded encoding', async () => {
     const app = hyperin()
-    app.post('/upload',
-      multipart({
-        fields: {
-          images: {
-            kind: 'array',
-            description: 'Multiple images',
-            mimeTypes: ['image/png', 'image/jpeg'],
-            maxFileSize: 5242880,
-            maxFiles: 5
-          }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any,
-      {
-        responses: {
-          200: { description: 'Uploaded' }
+    app.post('/upload', multipart({
+      fields: {
+        images: {
+          kind: 'array',
+          description: 'Multiple images',
+          mimeTypes: ['image/png', 'image/jpeg'],
+          maxFileSize: 5242880,
+          maxFiles: 5
         }
       }
-    )
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any, {
+      responses: {
+        200: { description: 'Uploaded' }
+      }
+    })
     openapi(app)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -2032,10 +2028,7 @@ describe('OpenAPI integration', () => {
   it('handles mergeOperation with existing tags and no fragment tags', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ tags: ['users'] }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ tags: ['users'] }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.tags).toEqual(['users'])
@@ -2044,25 +2037,21 @@ describe('OpenAPI integration', () => {
   it('handles mergeResponses with existing content and no fragment headers', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'Success',
-            content: { 'application/json': { schema: stringSchema() } }
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'Success',
+          content: { 'application/json': { schema: stringSchema() } }
         }
-      }),
-      describeOperation({
-        response: {
-          '200': {
-            description: 'Updated',
-            content: { 'text/plain': { schema: stringSchema() } }
-          }
+      }
+    }), describeOperation({
+      response: {
+        '200': {
+          description: 'Updated',
+          content: { 'text/plain': { schema: stringSchema() } }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -2073,11 +2062,7 @@ describe('OpenAPI integration', () => {
   it('handles mergeOperation with existing parameters and no fragment parameters', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeRequestParameters('query', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { q: { type: 'string' } } }) } } } as any),
-      describeOperation({ tags: ['search'] }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeRequestParameters('query', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { q: { type: 'string' } } }) } } } as any), describeOperation({ tags: ['search'] }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/test']?.get
@@ -2088,16 +2073,12 @@ describe('OpenAPI integration', () => {
   it('handles fragment with requestBody when operation has no requestBody', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/test',
-      describeOperation({ tags: ['data'] }),
-      describeOperation({
-        requestBody: {
-          required: true,
-          content: { 'application/json': { schema: stringSchema() } }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/test', describeOperation({ tags: ['data'] }), describeOperation({
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: stringSchema() } }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.post?.requestBody?.required).toBe(true)
@@ -2106,10 +2087,7 @@ describe('OpenAPI integration', () => {
   it('handles fragment with operationId override', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ operationId: 'customId' }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ operationId: 'customId' }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.operationId).toBe('customId')
@@ -2643,8 +2621,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const schema =
-      response.body.paths['/test-describe-object'].post.requestBody.content[
+    const schema
+      = response.body.paths['/test-describe-object'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2683,8 +2661,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-describe-array'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-describe-array'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2812,8 +2790,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-desc-validations'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-desc-validations'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2853,8 +2831,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-desc-rules'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-desc-rules'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2893,8 +2871,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-desc-oneof'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-desc-oneof'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2928,8 +2906,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-desc-nullable'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-desc-nullable'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2945,11 +2923,11 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      props: {
+      'props': {
         name: { type: 'string' },
         age: { type: 'number' }
       },
-      propsInfo: {
+      'propsInfo': {
         name: { type: 'string' },
         age: { type: 'number', optional: true }
       }
@@ -2964,8 +2942,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-structural-obj'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-structural-obj'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -2988,7 +2966,7 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      basicType: 'number'
+      'basicType': 'number'
     }
 
     app.post(
@@ -3000,8 +2978,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-structural-basic'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-structural-basic'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -3017,14 +2995,14 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'optional',
-      wrapped: {
+      'type': 'optional',
+      'wrapped': {
         '~standard': {
           validate(value: unknown) {
             return { value }
           }
         },
-        type: 'string'
+        'type': 'string'
       }
     }
 
@@ -3034,14 +3012,14 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'nullable',
-      wrapped: {
+      'type': 'nullable',
+      'wrapped': {
         '~standard': {
           validate(value: unknown) {
             return { value }
           }
         },
-        type: 'number'
+        'type': 'number'
       }
     }
 
@@ -3059,12 +3037,12 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const optSchema =
-      response.body.paths['/test-opt'].post.requestBody.content[
+    const optSchema
+      = response.body.paths['/test-opt'].post.requestBody.content[
         'application/json'
       ].schema
-    const nullSchema =
-      response.body.paths['/test-null'].post.requestBody.content[
+    const nullSchema
+      = response.body.paths['/test-null'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -3081,8 +3059,8 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'literal',
-      literal: 'hello'
+      'type': 'literal',
+      'literal': 'hello'
     }
 
     const picklistSchema = {
@@ -3091,8 +3069,8 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'picklist',
-      options: ['a', 'b', 'c']
+      'type': 'picklist',
+      'options': ['a', 'b', 'c']
     }
 
     const unionSchema = {
@@ -3101,15 +3079,15 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'union',
-      options: [
+      'type': 'union',
+      'options': [
         {
           '~standard': {
             validate(value: unknown) {
               return { value }
             }
           },
-          type: 'string'
+          'type': 'string'
         },
         {
           '~standard': {
@@ -3117,7 +3095,7 @@ describe('OpenAPI integration', () => {
               return { value }
             }
           },
-          type: 'number'
+          'type': 'number'
         }
       ]
     }
@@ -3128,15 +3106,15 @@ describe('OpenAPI integration', () => {
           return { value }
         }
       },
-      type: 'tuple',
-      items: [
+      'type': 'tuple',
+      'items': [
         {
           '~standard': {
             validate(value: unknown) {
               return { value }
             }
           },
-          type: 'string'
+          'type': 'string'
         },
         {
           '~standard': {
@@ -3144,7 +3122,7 @@ describe('OpenAPI integration', () => {
               return { value }
             }
           },
-          type: 'number'
+          'type': 'number'
         }
       ]
     }
@@ -3199,8 +3177,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const s =
-      response.body.paths['/test-method'].post.requestBody.content[
+    const s
+      = response.body.paths['/test-method'].post.requestBody.content[
         'application/json'
       ].schema
 
@@ -3215,19 +3193,19 @@ describe('OpenAPI integration', () => {
 
     const integerSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'integer'
+      'type': 'integer'
     }
     const booleanSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'boolean'
+      'type': 'boolean'
     }
     const bigintSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'bigint'
+      'type': 'bigint'
     }
     const dateSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'date'
+      'type': 'date'
     }
 
     app.post('/int', ({ request }) => request.body, { body: integerSchema as never })
@@ -3252,13 +3230,13 @@ describe('OpenAPI integration', () => {
 
     const itemArraySchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'array',
-      item: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+      'type': 'array',
+      'item': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
     }
     const innerTypeArraySchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'array',
-      innerType: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'number' }
+      'type': 'array',
+      'innerType': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'number' }
     }
 
     app.post('/item-arr', ({ request }) => request.body, { body: itemArraySchema as never })
@@ -3279,10 +3257,10 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'object',
-      entries: {
-        name: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' },
-        role: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'optional', wrapped: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' } }
+      'type': 'object',
+      'entries': {
+        name: { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' },
+        role: { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'optional', 'wrapped': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' } }
       }
     }
 
@@ -3305,22 +3283,22 @@ describe('OpenAPI integration', () => {
 
     const objSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/Object!__',
-      propsSchemas: {
-        x: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+      'type': '__!quartet/Object!__',
+      'propsSchemas': {
+        x: { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
       }
     }
     const strSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/String!__'
+      'type': '__!quartet/String!__'
     }
     const numSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/Number!__'
+      'type': '__!quartet/Number!__'
     }
     const boolSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/Boolean!__'
+      'type': '__!quartet/Boolean!__'
     }
 
     app.post('/q-obj', ({ request }) => request.body, { body: objSchema as never })
@@ -3349,8 +3327,8 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'enum',
-      enum: { A: 'a', B: 'b', C: 'c' }
+      'type': 'enum',
+      'enum': { A: 'a', B: 'b', C: 'c' }
     }
 
     app.post('/enum', ({ request }) => request.body, { body: schema as never })
@@ -3368,10 +3346,10 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'lazy',
-      getter: () => ({
+      'type': 'lazy',
+      'getter': () => ({
         '~standard': { validate(v: unknown) { return { value: v } } },
-        type: 'string'
+        'type': 'string'
       })
     }
 
@@ -3390,8 +3368,8 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'string',
-      pipe: [
+      'type': 'string',
+      'pipe': [
         { kind: 'validation', type: 'email' },
         { kind: 'validation', type: 'min_length', requirement: 5 },
         { kind: 'validation', type: 'max_length', requirement: 100 },
@@ -3420,8 +3398,8 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'number',
-      pipe: [
+      'type': 'number',
+      'pipe': [
         { kind: 'validation', type: 'min_value', requirement: 0 },
         { kind: 'validation', type: 'max_value', requirement: 100 },
         { kind: 'validation', type: 'min_size', requirement: 1 },
@@ -3448,13 +3426,13 @@ describe('OpenAPI integration', () => {
 
     const urlSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'string',
-      pipe: [{ kind: 'validation', type: 'url' }]
+      'type': 'string',
+      'pipe': [{ kind: 'validation', type: 'url' }]
     }
     const uuidSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'string',
-      pipe: [{ kind: 'validation', type: 'uuid' }]
+      'type': 'string',
+      'pipe': [{ kind: 'validation', type: 'uuid' }]
     }
 
     app.post('/pipe-url', ({ request }) => request.body, { body: urlSchema as never })
@@ -3475,23 +3453,23 @@ describe('OpenAPI integration', () => {
 
     const nullableSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'nullable',
-      wrapped: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+      'type': 'nullable',
+      'wrapped': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
     }
     const nonNullableSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'non_nullable',
-      wrapped: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'number' }
+      'type': 'non_nullable',
+      'wrapped': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'number' }
     }
     const nonOptionalSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'non_optional',
-      wrapped: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'boolean' }
+      'type': 'non_optional',
+      'wrapped': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'boolean' }
     }
     const nonNullishSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'non_nullish',
-      wrapped: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+      'type': 'non_nullish',
+      'wrapped': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
     }
 
     app.post('/nullable', ({ request }) => request.body, { body: nullableSchema as never })
@@ -3690,8 +3668,8 @@ describe('OpenAPI integration', () => {
     openapi(app)
 
     const response = await request(app).get('/openapi.json')
-    const schema =
-      response.body.paths['/upload-merge'].post.requestBody.content[
+    const schema
+      = response.body.paths['/upload-merge'].post.requestBody.content[
         'multipart/form-data'
       ].schema
 
@@ -3728,11 +3706,11 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'nullable',
-      wrapped: {
+      'type': 'nullable',
+      'wrapped': {
         '~standard': { validate(v: unknown) { return { value: v } } },
-        type: 'array',
-        innerType: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+        'type': 'array',
+        'innerType': { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
       }
     }
 
@@ -3910,11 +3888,11 @@ describe('OpenAPI integration', () => {
 
     const boolSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      basicType: 'boolean'
+      'basicType': 'boolean'
     }
     const unknownSchema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      basicType: 'something-unknown'
+      'basicType': 'something-unknown'
     }
 
     app.post('/basic-bool', ({ request }) => request.body, { body: boolSchema as never })
@@ -3935,8 +3913,8 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'lazy',
-      getter: () => { throw new Error('lazy failed') }
+      'type': 'lazy',
+      'getter': () => { throw new Error('lazy failed') }
     }
 
     app.post('/lazy-error', ({ request }) => request.body, { body: schema as never })
@@ -3967,10 +3945,10 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/And!__',
-      schemas: [
-        { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' },
-        { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'number' }
+      'type': '__!quartet/And!__',
+      'schemas': [
+        { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' },
+        { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'number' }
       ]
     }
 
@@ -3989,9 +3967,9 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/And!__',
-      schemas: [
-        { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' }
+      'type': '__!quartet/And!__',
+      'schemas': [
+        { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' }
       ]
     }
 
@@ -4010,7 +3988,7 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/Test!__'
+      'type': '__!quartet/Test!__'
     }
 
     app.post('/quartet-test', ({ request }) => request.body, { body: schema as never })
@@ -4028,8 +4006,8 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: '__!quartet/And!__',
-      schemas: 'not-an-array'
+      'type': '__!quartet/And!__',
+      'schemas': 'not-an-array'
     }
 
     app.post('/quartet-and-noarr', ({ request }) => request.body, { body: schema as never })
@@ -4188,13 +4166,13 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'nullish',
-      wrapped: {
+      'type': 'nullish',
+      'wrapped': {
         '~standard': { validate(v: unknown) { return { value: v } } },
-        type: 'nullish',
-        wrapped: {
+        'type': 'nullish',
+        'wrapped': {
           '~standard': { validate(v: unknown) { return { value: v } } },
-          type: 'string'
+          'type': 'string'
         }
       }
     }
@@ -4214,13 +4192,13 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      propsInfo: {
+      'propsInfo': {
         name: {
-          type: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'string' },
+          type: { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'string' },
           optional: true
         },
         age: {
-          type: { '~standard': { validate(v: unknown) { return { value: v } } }, type: 'number' }
+          type: { '~standard': { validate(v: unknown) { return { value: v } } }, 'type': 'number' }
         }
       }
     }
@@ -4275,9 +4253,9 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      schema: {
+      'schema': {
         '~standard': { validate(v: unknown) { return { value: v } } },
-        type: '__!quartet/String!__'
+        'type': '__!quartet/String!__'
       }
     }
 
@@ -4325,7 +4303,7 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      basicType: 'string'
+      'basicType': 'string'
     }
 
     app.post('/basic-string', ({ request }) => request.body, { body: schema as never })
@@ -4343,7 +4321,7 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      basicType: 'number'
+      'basicType': 'number'
     }
 
     app.post('/basic-number', ({ request }) => request.body, { body: schema as never })
@@ -4387,7 +4365,7 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      propsInfo: {
+      'propsInfo': {
         name: { type: 'string' },
         age: { type: 'number', optional: true }
       }
@@ -4410,22 +4388,22 @@ describe('OpenAPI integration', () => {
 
     const schema = {
       '~standard': { validate(v: unknown) { return { value: v } } },
-      type: 'object',
-      entries: {
+      'type': 'object',
+      'entries': {
         id: {
           '~standard': { validate(v: unknown) { return { value: v } } },
-          type: 'non_optional',
-          wrapped: {
+          'type': 'non_optional',
+          'wrapped': {
             '~standard': { validate(v: unknown) { return { value: v } } },
-            type: 'string'
+            'type': 'string'
           }
         },
         nickname: {
           '~standard': { validate(v: unknown) { return { value: v } } },
-          type: 'optional',
-          wrapped: {
+          'type': 'optional',
+          'wrapped': {
             '~standard': { validate(v: unknown) { return { value: v } } },
-            type: 'string'
+            'type': 'string'
           }
         }
       }
@@ -4546,15 +4524,12 @@ describe('OpenAPI integration', () => {
   it('supports withHeader with description and contentType', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: withHeader(stringSchema(), { 'X-Total-Count': { schema: { type: 'integer' } } }, {
-          description: 'Paginated response',
-          contentType: 'application/json'
-        })
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({
+      response: withHeader(stringSchema(), { 'X-Total-Count': { schema: { type: 'integer' } } }, {
+        description: 'Paginated response',
+        contentType: 'application/json'
+      })
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const operation = res.body.paths['/test']?.get
@@ -4579,18 +4554,14 @@ describe('OpenAPI integration', () => {
   it('documents multipart field descriptions from field configs', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/upload',
-      describeOperation({
-        requestBody: { content: { 'application/json': { schema: stringSchema() } } }
-      }),
-      multipart({
-        fields: {
-          file: { kind: 'single', description: 'Profile picture', mimeTypes: ['image/png', 'image/jpeg'], maxFileSize: 5242880 },
-          name: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/upload', describeOperation({
+      requestBody: { content: { 'application/json': { schema: stringSchema() } } }
+    }), multipart({
+      fields: {
+        file: { kind: 'single', description: 'Profile picture', mimeTypes: ['image/png', 'image/jpeg'], maxFileSize: 5242880 },
+        name: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const body = res.body.paths['/upload']?.post?.requestBody
@@ -4600,19 +4571,15 @@ describe('OpenAPI integration', () => {
   it('merges multipart fields with existing multipart requestBody', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/upload',
-      describeOperation({
-        requestBody: {
-          content: {
-            'multipart/form-data': {
-              schema: { type: 'object', properties: { title: { type: 'string' } } }
-            }
+    app.post('/upload', describeOperation({
+      requestBody: {
+        content: {
+          'multipart/form-data': {
+            schema: { type: 'object', properties: { title: { type: 'string' } } }
           }
         }
-      }),
-      multipart({ fields: { avatar: { kind: 'single' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), multipart({ fields: { avatar: { kind: 'single' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/upload']?.post
@@ -4623,19 +4590,15 @@ describe('OpenAPI integration', () => {
   it('creates multipart requestBody when none exists', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/upload',
-      describeOperation({ summary: 'Upload' }),
-      multipart({
-        fields: {
-          photo: {
-            kind: 'single',
-            description: 'Upload photo',
-            mimeTypes: ['image/png']
-          }
+    app.post('/upload', describeOperation({ summary: 'Upload' }), multipart({
+      fields: {
+        photo: {
+          kind: 'single',
+          description: 'Upload photo',
+          mimeTypes: ['image/png']
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/upload']?.post
@@ -4645,10 +4608,7 @@ describe('OpenAPI integration', () => {
   it('skips handlers with no operation', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/described',
-      describeOperation({ summary: 'Get item' }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/described', describeOperation({ summary: 'Get item' }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/described']?.get?.summary).toBe('Get item')
@@ -4657,10 +4617,7 @@ describe('OpenAPI integration', () => {
   it('documents query parameters via describeRequestParameters', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/search',
-      describeRequestParameters('query', objectSchema({ q: stringSchema(), page: numberSchema() } as any, ['q'])),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/search', describeRequestParameters('query', objectSchema({ q: stringSchema(), page: numberSchema() } as any, ['q'])), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const params = res.body.paths['/search']?.get?.parameters
@@ -4670,10 +4627,7 @@ describe('OpenAPI integration', () => {
   it('documents header parameters via describeRequestParameters', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeRequestParameters('headers', objectSchema({ 'X-Custom': stringSchema() } as any, ['X-Custom'])),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeRequestParameters('headers', objectSchema({ 'X-Custom': stringSchema() } as any, ['X-Custom'])), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const params = res.body.paths['/test']?.get?.parameters
@@ -4683,10 +4637,7 @@ describe('OpenAPI integration', () => {
   it('documents cookie parameters via describeRequestParameters', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeRequestParameters('cookies', objectSchema({ session: stringSchema() } as any, ['session'])),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeRequestParameters('cookies', objectSchema({ session: stringSchema() } as any, ['session'])), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const params = res.body.paths['/test']?.get?.parameters
@@ -4696,13 +4647,10 @@ describe('OpenAPI integration', () => {
   it('handles describeOperation with detail property', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        summary: 'Get test',
-        detail: { tags: ['test'], description: 'A test endpoint' }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({
+      summary: 'Get test',
+      detail: { tags: ['test'], description: 'A test endpoint' }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.summary).toBe('Get test')
@@ -4712,18 +4660,15 @@ describe('OpenAPI integration', () => {
   it('handles response with explicit schema and custom contentType', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            schema: stringSchema(),
-            contentType: 'text/plain',
-            description: 'Plain text response'
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          schema: stringSchema(),
+          contentType: 'text/plain',
+          description: 'Plain text response'
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -4733,19 +4678,16 @@ describe('OpenAPI integration', () => {
   it('handles requestBody from detail in describeOperation', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/test',
-      describeOperation({
-        detail: {
-          summary: 'Create',
-          requestBody: {
-            content: {
-              'application/json': { schema: stringSchema() }
-            }
+    app.post('/test', describeOperation({
+      detail: {
+        summary: 'Create',
+        requestBody: {
+          content: {
+            'application/json': { schema: stringSchema() }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.post?.requestBody).toBeDefined()
@@ -4754,11 +4696,7 @@ describe('OpenAPI integration', () => {
   it('merges tags and parameters from multiple handler fragments', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ tags: ['users'] }),
-      describeRequestParameters('query', objectSchema({ page: numberSchema() } as any, [])),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ tags: ['users'] }), describeRequestParameters('query', objectSchema({ page: numberSchema() } as any, [])), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/test']?.get
@@ -4769,17 +4707,13 @@ describe('OpenAPI integration', () => {
   it('handles requestBody from fragment merge', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/test',
-      describeOperation({ tags: ['data'] }),
-      describeOperation({
-        requestBody: {
-          content: {
-            'application/json': { schema: stringSchema() }
-          }
+    app.post('/test', describeOperation({ tags: ['data'] }), describeOperation({
+      requestBody: {
+        content: {
+          'application/json': { schema: stringSchema() }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.post?.requestBody).toBeDefined()
@@ -4788,19 +4722,16 @@ describe('OpenAPI integration', () => {
   it('handles response with headers object', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            headers: {
-              'X-Request-Id': { schema: { type: 'string' }, description: 'Request ID' }
-            }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          headers: {
+            'X-Request-Id': { schema: { type: 'string' }, description: 'Request ID' }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -4810,17 +4741,14 @@ describe('OpenAPI integration', () => {
   it('handles response with shorthand string content', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            content: 'image/png',
-            description: 'Image'
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          content: 'image/png',
+          description: 'Image'
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -4830,14 +4758,11 @@ describe('OpenAPI integration', () => {
   it('handles describeOperation with response property (not responses)', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': { schema: stringSchema(), description: 'OK' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({
+      response: {
+        '200': { schema: stringSchema(), description: 'OK' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.responses?.['200']).toBeDefined()
@@ -4846,11 +4771,7 @@ describe('OpenAPI integration', () => {
   it('merges responses from multiple handlers for same status', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ response: { '200': { description: 'First', content: { 'application/json': { schema: stringSchema() } } } } }),
-      describeOperation({ response: { '200': { description: 'Second', headers: { 'X-Page': { schema: { type: 'string' } } } } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ response: { '200': { description: 'First', content: { 'application/json': { schema: stringSchema() } } } } }), describeOperation({ response: { '200': { description: 'Second', headers: { 'X-Page': { schema: { type: 'string' } } } } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -4861,11 +4782,7 @@ describe('OpenAPI integration', () => {
   it('merges tags from multiple handlers', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ tags: ['users'] }),
-      describeOperation({ tags: ['admin'] }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ tags: ['users'] }), describeOperation({ tags: ['admin'] }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.tags).toEqual(['users', 'admin'])
@@ -4874,11 +4791,7 @@ describe('OpenAPI integration', () => {
   it('merges parameters from multiple handlers', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeRequestParameters('query', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { q: { type: 'string' } } }) } } } as any),
-      describeRequestParameters('headers', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { 'X-Token': { type: 'string' } } }) } } } as any),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeRequestParameters('query', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { q: { type: 'string' } } }) } } } as any), describeRequestParameters('headers', { '~standard': { version: 1 as const, validate: () => ({ value: {} }), jsonSchema: { input: () => ({ type: 'object', properties: { 'X-Token': { type: 'string' } } }) } } } as any), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     const params = res.body.paths['/test']?.get?.parameters
@@ -4889,15 +4802,11 @@ describe('OpenAPI integration', () => {
   it('handles requestBody override from fragment', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/test',
-      describeOperation({
-        requestBody: { content: { 'application/json': { schema: stringSchema() } } }
-      }),
-      describeOperation({
-        requestBody: { content: { 'text/plain': { schema: stringSchema() } } }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/test', describeOperation({
+      requestBody: { content: { 'application/json': { schema: stringSchema() } } }
+    }), describeOperation({
+      requestBody: { content: { 'text/plain': { schema: stringSchema() } } }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.post?.requestBody).toBeDefined()
@@ -4906,10 +4815,7 @@ describe('OpenAPI integration', () => {
   it('resolves operationId from path with template params', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/users/:id/posts/:postId',
-      describeOperation({ response: { '200': { description: 'ok' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/users/:id/posts/:postId', describeOperation({ response: { '200': { description: 'ok' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/users/{id}/posts/{postId}']?.get
@@ -4919,10 +4825,7 @@ describe('OpenAPI integration', () => {
   it('generates getRoot for root path', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/',
-      describeOperation({ summary: 'Root', response: { '200': { description: 'ok' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/', describeOperation({ summary: 'Root', response: { '200': { description: 'ok' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/']?.get
@@ -4932,14 +4835,8 @@ describe('OpenAPI integration', () => {
   it('deduplicates operationIds', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/a',
-      describeOperation({ operationId: 'getItems', response: { '200': { description: 'ok' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
-    app.get('/b',
-      describeOperation({ operationId: 'getItems', response: { '200': { description: 'ok' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/a', describeOperation({ operationId: 'getItems', response: { '200': { description: 'ok' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
+    app.get('/b', describeOperation({ operationId: 'getItems', response: { '200': { description: 'ok' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     const id1 = res.body.paths['/a']?.get?.operationId
@@ -4950,10 +4847,7 @@ describe('OpenAPI integration', () => {
   it('global security not applied when operation has own security', async () => {
     const app = hyperin()
     openapi(app, { documentation: { security: [{ bearerAuth: [] }] } })
-    app.get('/public',
-      describeOperation({ security: [], response: { '200': { description: 'ok' } } }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/public', describeOperation({ security: [], response: { '200': { description: 'ok' } } }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/public']?.get?.security).toEqual([])
@@ -4962,13 +4856,10 @@ describe('OpenAPI integration', () => {
   it('documents requestBody with no content shorthand', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/test',
-      describeOperation({
-        requestBody: { content: 'application/json' },
-        response: { '200': { description: 'ok' } }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/test', describeOperation({
+      requestBody: { content: 'application/json' },
+      response: { '200': { description: 'ok' } }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.post?.requestBody).toBeDefined()
@@ -4996,28 +4887,24 @@ describe('OpenAPI integration', () => {
 
   it('documents multipart with field description, mimeTypes and maxFileSize', async () => {
     const app = hyperin()
-    app.post('/upload',
-      describeOperation({ summary: 'Upload file' }),
-      multipart({
-        fields: {
-          file: {
-            kind: 'single',
-            description: 'Profile picture',
-            mimeTypes: ['image/png', 'image/jpeg'],
-            maxFileSize: 5242880,
-            required: true
-          },
-          gallery: {
-            kind: 'array',
-            description: 'Gallery images',
-            mimeTypes: ['image/png'],
-            maxFileSize: 10485760,
-            maxFiles: 10
-          }
+    app.post('/upload', describeOperation({ summary: 'Upload file' }), multipart({
+      fields: {
+        file: {
+          kind: 'single',
+          description: 'Profile picture',
+          mimeTypes: ['image/png', 'image/jpeg'],
+          maxFileSize: 5242880,
+          required: true
+        },
+        gallery: {
+          kind: 'array',
+          description: 'Gallery images',
+          mimeTypes: ['image/png'],
+          maxFileSize: 10485760,
+          maxFiles: 10
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5035,16 +4922,12 @@ describe('OpenAPI integration', () => {
 
   it('documents multipart with file field encoding', async () => {
     const app = hyperin()
-    app.post('/upload',
-      describeOperation({ summary: 'Upload' }),
-      multipart({
-        fields: {
-          document: { kind: 'single', mimeTypes: ['application/pdf'] },
-          name: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/upload', describeOperation({ summary: 'Upload' }), multipart({
+      fields: {
+        document: { kind: 'single', mimeTypes: ['application/pdf'] },
+        name: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5054,16 +4937,12 @@ describe('OpenAPI integration', () => {
 
   it('documents multipart with required false fields', async () => {
     const app = hyperin()
-    app.post('/upload',
-      describeOperation({ summary: 'Upload' }),
-      multipart({
-        fields: {
-          requiredFile: { kind: 'single', required: true },
-          optionalFile: { kind: 'single', required: false }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/upload', describeOperation({ summary: 'Upload' }), multipart({
+      fields: {
+        requiredFile: { kind: 'single', required: true },
+        optionalFile: { kind: 'single', required: false }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5074,17 +4953,14 @@ describe('OpenAPI integration', () => {
 
   it('handles response with schema shorthand and custom description', async () => {
     const app = hyperin()
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            schema: stringSchema(),
-            description: 'Custom description'
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          schema: stringSchema(),
+          description: 'Custom description'
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5094,17 +4970,14 @@ describe('OpenAPI integration', () => {
 
   it('handles response with status code alias', async () => {
     const app = hyperin()
-    app.get('/test',
-      describeOperation({
-        response: {
-          '2XX': {
-            schema: stringSchema(),
-            description: 'Success'
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '2XX': {
+          schema: stringSchema(),
+          description: 'Success'
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5113,19 +4986,16 @@ describe('OpenAPI integration', () => {
 
   it('handles response with headers as plain schema', async () => {
     const app = hyperin()
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            headers: {
-              'X-Count': stringSchema()
-            }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          headers: {
+            'X-Count': stringSchema()
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5135,18 +5005,15 @@ describe('OpenAPI integration', () => {
 
   it('documents request body without existing content', async () => {
     const app = hyperin()
-    app.post('/test',
-      describeOperation({
-        requestBody: {
-          description: 'Test body',
-          required: true,
-          content: {
-            'application/json': { schema: stringSchema() }
-          }
+    app.post('/test', describeOperation({
+      requestBody: {
+        description: 'Test body',
+        required: true,
+        content: {
+          'application/json': { schema: stringSchema() }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     openapi(app)
     const res = await request(app).get('/openapi.json')
     expect(res.status).toBe(200)
@@ -5156,16 +5023,12 @@ describe('OpenAPI integration', () => {
   it('documents multipart with only file fields and no text fields', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/upload',
-      describeOperation({ summary: 'Upload files' }),
-      multipart({
-        fields: {
-          avatar: { kind: 'single', description: 'Avatar', mimeTypes: ['image/png'] },
-          cover: { kind: 'single', description: 'Cover image', mimeTypes: ['image/jpeg'] }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/upload', describeOperation({ summary: 'Upload files' }), multipart({
+      fields: {
+        avatar: { kind: 'single', description: 'Avatar', mimeTypes: ['image/png'] },
+        cover: { kind: 'single', description: 'Cover image', mimeTypes: ['image/jpeg'] }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/upload']?.post
@@ -5178,16 +5041,12 @@ describe('OpenAPI integration', () => {
   it('documents multipart with only text fields and no file fields', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/form',
-      describeOperation({ summary: 'Submit form' }),
-      multipart({
-        fields: {
-          name: { kind: 'single' },
-          email: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/form', describeOperation({ summary: 'Submit form' }), multipart({
+      fields: {
+        name: { kind: 'single' },
+        email: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/form']?.post
@@ -5197,16 +5056,12 @@ describe('OpenAPI integration', () => {
   it('documents multipart mixed text and file fields with encoding', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/mixed',
-      describeOperation({ summary: 'Mixed upload' }),
-      multipart({
-        fields: {
-          title: { kind: 'single' },
-          document: { kind: 'single', mimeTypes: ['application/pdf'] }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/mixed', describeOperation({ summary: 'Mixed upload' }), multipart({
+      fields: {
+        title: { kind: 'single' },
+        document: { kind: 'single', mimeTypes: ['application/pdf'] }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/mixed']?.post
@@ -5218,33 +5073,29 @@ describe('OpenAPI integration', () => {
   it('documents multipart with JSON schema and field description with maxFileSize', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/upload',
-      describeOperation({
-        summary: 'Upload with limit',
-        requestBody: {
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                properties: { data: { type: 'string' } }
-              }
+    app.post('/upload', describeOperation({
+      summary: 'Upload with limit',
+      requestBody: {
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: { data: { type: 'string' } }
             }
           }
         }
-      }),
-      multipart({
-        fields: {
-          file: {
-            kind: 'single',
-            description: 'Upload file with size limit',
-            maxFileSize: 1048576,
-            mimeTypes: ['image/png']
-          },
-          name: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), multipart({
+      fields: {
+        file: {
+          kind: 'single',
+          description: 'Upload file with size limit',
+          maxFileSize: 1048576,
+          mimeTypes: ['image/png']
+        },
+        name: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/upload']?.post
@@ -5254,22 +5105,18 @@ describe('OpenAPI integration', () => {
   it('documents multipart with array field and encoding', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/gallery',
-      describeOperation({ summary: 'Upload gallery' }),
-      multipart({
-        fields: {
-          photos: {
-            kind: 'array',
-            description: 'Multiple photos',
-            mimeTypes: ['image/png', 'image/jpeg'],
-            maxFileSize: 5242880,
-            maxFiles: 10
-          },
-          caption: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/gallery', describeOperation({ summary: 'Upload gallery' }), multipart({
+      fields: {
+        photos: {
+          kind: 'array',
+          description: 'Multiple photos',
+          mimeTypes: ['image/png', 'image/jpeg'],
+          maxFileSize: 5242880,
+          maxFiles: 10
+        },
+        caption: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/gallery']?.post
@@ -5279,15 +5126,11 @@ describe('OpenAPI integration', () => {
   it('documents multipart where fields have no config (empty object)', async () => {
     const app = hyperin()
     openapi(app)
-    app.post('/simple',
-      describeOperation({ summary: 'Simple upload' }),
-      multipart({
-        fields: {
-          file: { kind: 'single' }
-        }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.post('/simple', describeOperation({ summary: 'Simple upload' }), multipart({
+      fields: {
+        file: { kind: 'single' }
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/simple']?.post
@@ -5297,36 +5140,33 @@ describe('OpenAPI integration', () => {
   it('documents schema with nullable type array', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'object',
-                        properties: {
-                          status: {
-                            type: ['string', 'null']
-                          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'object',
+                      properties: {
+                        status: {
+                          type: ['string', 'null']
                         }
-                      })
-                    }
+                      }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5334,32 +5174,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with lazy getter', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'lazy',
-                        getter: () => ({ type: 'string' })
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'lazy',
+                      getter: () => ({ type: 'string' })
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5367,32 +5204,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with nullable wrapper', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'nullable',
-                        wrapped: { type: 'string' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'nullable',
+                      wrapped: { type: 'string' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5400,32 +5234,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with optional wrapped', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'optional',
-                        wrapped: { type: 'number' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'optional',
+                      wrapped: { type: 'number' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5433,32 +5264,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with nullish wrapper', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'nullish',
-                        wrapped: { type: 'string' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'nullish',
+                      wrapped: { type: 'string' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5466,31 +5294,28 @@ describe('OpenAPI integration', () => {
   it('documents schema with basic type fallback', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        basicType: 'boolean'
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      basicType: 'boolean'
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5498,32 +5323,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with literal type', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'literal',
-                        literal: 'fixed-value'
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'literal',
+                      literal: 'fixed-value'
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5531,32 +5353,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with non_nullable wrapper', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'non_nullable',
-                        wrapped: { type: 'string' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'non_nullable',
+                      wrapped: { type: 'string' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5564,32 +5383,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with non_nullish wrapper', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'non_nullish',
-                        wrapped: { type: 'string' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'non_nullish',
+                      wrapped: { type: 'string' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5597,32 +5413,29 @@ describe('OpenAPI integration', () => {
   it('documents schema with non_optional wrapper', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: 'non_optional',
-                        wrapped: { type: 'number' }
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: 'non_optional',
+                      wrapped: { type: 'number' }
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5630,31 +5443,28 @@ describe('OpenAPI integration', () => {
   it('documents schema with nullable array type', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: {
-                  '~standard': {
-                    version: 1 as const,
-                    validate: (v: any) => ({ value: v }),
-                    jsonSchema: {
-                      input: () => ({
-                        type: ['string', 'number']
-                      })
-                    }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                '~standard': {
+                  version: 1 as const,
+                  validate: (v: any) => ({ value: v }),
+                  jsonSchema: {
+                    input: () => ({
+                      type: ['string', 'number']
+                    })
                   }
                 }
               }
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5662,11 +5472,7 @@ describe('OpenAPI integration', () => {
   it('documents acceptsUndefined returns false for non-standard schema', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({}),
-      describeRequestParameters('query', { type: 'string' } as any),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({}), describeRequestParameters('query', { type: 'string' } as any), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5674,33 +5480,29 @@ describe('OpenAPI integration', () => {
   it('documents mergeResponses with overlapping status codes', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: stringSchema()
-              }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: stringSchema()
             }
           }
         }
-      }),
-      describeOperation({
-        response: {
-          '200': {
-            description: 'Also OK',
-            content: {
-              'application/json': {
-                schema: stringSchema()
-              }
+      }
+    }), describeOperation({
+      response: {
+        '200': {
+          description: 'Also OK',
+          content: {
+            'application/json': {
+              schema: stringSchema()
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
   })
@@ -5708,25 +5510,21 @@ describe('OpenAPI integration', () => {
   it('mergeResponses merges headers from both existing and extra', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            headers: { 'X-Custom': { schema: { type: 'string' } } }
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          headers: { 'X-Custom': { schema: { type: 'string' } } }
         }
-      }),
-      describeOperation({
-        response: {
-          '200': {
-            description: 'Also OK',
-            headers: { 'X-Other': { schema: { type: 'string' } } }
-          }
+      }
+    }), describeOperation({
+      response: {
+        '200': {
+          description: 'Also OK',
+          headers: { 'X-Other': { schema: { type: 'string' } } }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -5737,22 +5535,18 @@ describe('OpenAPI integration', () => {
   it('mergeOperation merges parameters from fragment', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ tags: ['api'] }),
-      describeRequestParameters('query', {
-        '~standard': {
-          version: 1 as const,
-          validate: (v: any) => ({ value: v }),
-          jsonSchema: {
-            input: () => ({
-              type: 'object',
-              properties: { page: { type: 'number' } }
-            })
-          }
+    app.get('/test', describeOperation({ tags: ['api'] }), describeRequestParameters('query', {
+      '~standard': {
+        version: 1 as const,
+        validate: (v: any) => ({ value: v }),
+        jsonSchema: {
+          input: () => ({
+            type: 'object',
+            properties: { page: { type: 'number' } }
+          })
         }
-      } as any),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    } as any), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const op = res.body.paths['/test']?.get
@@ -5762,10 +5556,7 @@ describe('OpenAPI integration', () => {
   it('createOperationId generates root suffix for slash-only path', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({ operationId: 'customGetTest' }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/test', describeOperation({ operationId: 'customGetTest' }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/test']?.get?.operationId).toBe('customGetTest')
@@ -5774,20 +5565,17 @@ describe('OpenAPI integration', () => {
   it('documents response with status code string', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '201': {
-            description: 'Created',
-            content: { 'application/json': { schema: stringSchema() } }
-          },
-          '400': {
-            description: 'Bad Request'
-          }
+    app.get('/test', describeOperation({
+      response: {
+        '201': {
+          description: 'Created',
+          content: { 'application/json': { schema: stringSchema() } }
+        },
+        '400': {
+          description: 'Bad Request'
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const responses = res.body.paths['/test']?.get?.responses
@@ -5802,10 +5590,7 @@ describe('OpenAPI integration', () => {
         security: [{ bearerAuth: [] }]
       }
     })
-    app.get('/public',
-      describeOperation({ security: [] }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+    app.get('/public', describeOperation({ security: [] }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     expect(res.body.paths['/public']?.get?.security).toEqual([])
@@ -5814,14 +5599,11 @@ describe('OpenAPI integration', () => {
   it('documents operation with response having no content', async () => {
     const app = hyperin()
     openapi(app)
-    app.delete('/test',
-      describeOperation({
-        response: {
-          '204': { description: 'No Content' }
-        }
-      }),
-      (({ response }: any) => { response.status(204).end() }) as any
-    )
+    app.delete('/test', describeOperation({
+      response: {
+        '204': { description: 'No Content' }
+      }
+    }), (({ response }: any) => { response.status(204).end() }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.delete?.responses?.['204']
@@ -5831,22 +5613,19 @@ describe('OpenAPI integration', () => {
   it('documents operation with response headers', async () => {
     const app = hyperin()
     openapi(app)
-    app.get('/test',
-      describeOperation({
-        response: {
-          '200': {
-            description: 'OK',
-            headers: {
-              'X-Request-Id': {
-                schema: { type: 'string' },
-                description: 'Request ID'
-              }
+    app.get('/test', describeOperation({
+      response: {
+        '200': {
+          description: 'OK',
+          headers: {
+            'X-Request-Id': {
+              schema: { type: 'string' },
+              description: 'Request ID'
             }
           }
         }
-      }),
-      (({ response }: any) => { response.json({ ok: true }) }) as any
-    )
+      }
+    }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)
     const resp = res.body.paths['/test']?.get?.responses?.['200']
@@ -5874,11 +5653,11 @@ describe('OpenAPI integration', () => {
                   description: 'User email'
                 },
                 password: {
-                  type: 'string',
-                  format: 'password',
-                  title: 'Password',
-                  description: 'User password',
-                  examples: ['s3cr3t'],
+                  'type': 'string',
+                  'format': 'password',
+                  'title': 'Password',
+                  'description': 'User password',
+                  'examples': ['s3cr3t'],
                   'x-sensitive': true
                 }
               },
@@ -5901,11 +5680,11 @@ describe('OpenAPI integration', () => {
       description: 'User email'
     })
     expect(props?.password).toEqual({
-      type: 'string',
-      format: 'password',
-      title: 'Password',
-      description: 'User password',
-      examples: ['s3cr3t'],
+      'type': 'string',
+      'format': 'password',
+      'title': 'Password',
+      'description': 'User password',
+      'examples': ['s3cr3t'],
       'x-sensitive': true
     })
   })

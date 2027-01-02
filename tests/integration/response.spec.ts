@@ -143,7 +143,6 @@ describe('response cookie tuple form', () => {
   })
 })
 
-
 describe('response cookie plain form', () => {
   it('sets cookie with name/value arguments', async () => {
     const app = hyperin()
@@ -156,8 +155,6 @@ describe('response cookie plain form', () => {
     expect(res.headers['set-cookie']?.[0]).toContain('lang=pt-br')
   })
 })
-
-
 
 describe('response cookie two-element tuple', () => {
   it('defaults options when tuple omits them', async () => {
