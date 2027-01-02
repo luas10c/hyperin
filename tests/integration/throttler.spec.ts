@@ -494,8 +494,7 @@ describe('throttler middleware', () => {
       limit: 5
     }
 
-    // Should not throw
-    store.decrement('nonexistent', opts)
+    expect(() => store.decrement('nonexistent', opts)).not.toThrow()
   })
 
   it('fixed window decrement with non-existent key', () => {
@@ -506,8 +505,7 @@ describe('throttler middleware', () => {
       limit: 5
     }
 
-    // Should not throw
-    store.decrement('nonexistent', opts)
+    expect(() => store.decrement('nonexistent', opts)).not.toThrow()
   })
 
   it('resolveKey falls back to request.ipAddress', async () => {
@@ -583,6 +581,7 @@ describe('throttler middleware', () => {
     // After decrementing, bucket still exists (tokens=1, not at limit)
     store.decrement('key1', opts)
     // Now tokens=2 which equals limit, should delete
+    expect(store.consume('key1', opts).remaining).toBe(1)
   })
 
   it('fixed window decrement removes entry when count reaches zero', () => {
@@ -596,6 +595,7 @@ describe('throttler middleware', () => {
     store.consume('key1', opts)
     store.decrement('key1', opts)
     // count should be 0, entry should be deleted
+    expect(store.consume('key1', opts).remaining).toBe(4)
   })
 
   it('resolveKey falls back to unknown when ipAddress is undefined', async () => {
@@ -715,7 +715,9 @@ describe('throttler middleware', () => {
   it('returns retryAfter when request is not allowed (fixed window)', async () => {
     const app = hyperin()
     app.use(throttler({ limit: 1, windowMs: 60000 }))
-    app.get('/test', (({ response }: any) => { response.json({ ok: true }) }) as any)
+    app.get('/test', ({ response }) => {
+      response.json({ ok: true })
+    })
     await request(app).get('/test')
     const res = await request(app).get('/test')
     expect(res.status).toBe(429)
@@ -725,9 +727,9 @@ describe('throttler middleware', () => {
   it('resolves key from array header', async () => {
     const app = hyperin()
     app.use(throttler({ limit: 1, windowMs: 60000, keyHeader: 'x-forwarded-for' }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
+    })
     const res = await request(app)
       .get('/test')
       .set('x-forwarded-for', '1.1.1.1')
@@ -747,9 +749,9 @@ describe('throttler middleware', () => {
       algorithm: 'token-bucket',
       store
     }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
+    })
     await request(app.handler).get('/test').set('X-Forwarded-For', '1.1.1.1')
     await request(app.handler).get('/test').set('X-Forwarded-For', '2.2.2.2')
     await request(app.handler).get('/test').set('X-Forwarded-For', '3.3.3.3')
@@ -760,9 +762,9 @@ describe('throttler middleware', () => {
   it('fixed window entry deletes when count reaches zero', async () => {
     const app = hyperin()
     app.use(throttler({ limit: 2, windowMs: 60000 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
+    })
     await request(app.handler).get('/test')
     await request(app.handler).get('/test')
     const res = await request(app.handler).get('/test')

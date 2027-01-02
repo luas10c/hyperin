@@ -343,7 +343,7 @@ describe('cookies middleware', () => {
     expect(unsignedResponse.body.cookies.session).toBe('plain-value')
   })
 
-  it('parses array cookie header', async () => {
+  it('parses array cookie header (coverage)', async () => {
     const app = hyperin()
 
     app.use(cookies())
@@ -395,22 +395,22 @@ describe('cookies middleware', () => {
   it('supports array secret', async () => {
     const app = hyperin()
     app.use(cookies({ secret: ['secret1', 'secret2'] }))
-    app.get('/test', (({ response }: any) => {
-      response.cookie('test', 'value', { signed: true })
+    app.get('/test', ({ response }) => {
+      response.cookie('test', 'value', { signed: true } as never)
       response.json({ ok: true })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
     const setCookie = res.headers['set-cookie'] as unknown as string[]
     expect(setCookie.some((c: string) => c.includes('test='))).toBe(true)
   })
 
-  it('parses array cookie header', async () => {
+  it('parses array cookie header (duplicate coverage)', async () => {
     const app = hyperin()
     app.use(cookies())
-    app.get('/test', (({ request, response }: any) => {
+    app.get('/test', ({ request, response }) => {
       response.json({ cookies: request.cookies })
-    }) as any)
+    })
     const res = await request(app.handler)
       .get('/test')
       .set('Cookie', ['a=1', 'b=2'])
@@ -420,9 +420,9 @@ describe('cookies middleware', () => {
   it('skips cookies with empty name', async () => {
     const app = hyperin()
     app.use(cookies())
-    app.get('/test', (({ request, response }: any) => {
+    app.get('/test', ({ request, response }) => {
       response.json({ cookies: request.cookies })
-    }) as any)
+    })
     const res = await request(app.handler)
       .get('/test')
       .set('Cookie', '=value; foo=bar')

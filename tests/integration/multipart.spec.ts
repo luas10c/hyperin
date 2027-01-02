@@ -1092,6 +1092,7 @@ describe('multipart middleware', () => {
             .then(() => {
               req.write(secondChunk)
               req.end()
+              return undefined
             })
             .catch(reject)
         }

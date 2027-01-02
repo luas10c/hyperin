@@ -333,9 +333,9 @@ describe('timeout middleware', () => {
   it('skips timeout when skip function returns true', async () => {
     const app = hyperin()
     app.use(timeout({ delay: 1, skip: () => true }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })

@@ -727,9 +727,9 @@ describe('serveStatic middleware', () => {
 
     const app = hyperin()
     app.use('/public', serveStatic(resolve(dir), { index: 'nonexistent.html' }))
-    app.get('/public/subdir/', (({ response }: any) => {
+    app.get('/public/subdir/', ({ response }) => {
       response.json({ fallback: true })
-    }) as any)
+    })
     const response: Response = await request(app).get('/public/subdir/')
     expect(response.status).toBe(200)
   })
@@ -859,12 +859,11 @@ describe('serve-static coverage gaps', () => {
     const first = await request(gapApp).get('/note.txt')
     const etag = first.headers.etag
 
-    if (etag) {
-      const cached = await request(gapApp)
-        .get('/note.txt')
-        .set('If-None-Match', etag)
-      expect(cached.status).toBe(304)
-    }
+    expect(etag).toBeDefined()
+    const cached = await request(gapApp)
+      .get('/note.txt')
+      .set('If-None-Match', etag!)
+    expect(cached.status).toBe(304)
 
     const future = new Date(Date.now() + 60000).toUTCString()
     const probe = await request(gapApp)
@@ -883,8 +882,7 @@ describe('static utils exports', () => {
 
 describe('serve-static invalid range micro-cases', () => {
   const buildRangeApp = () => {
-    let gapDir = ''
-    gapDir = mkdtempSync(join(tmpdir(), 'hyperin-range-'))
+    const gapDir = mkdtempSync(join(tmpdir(), 'hyperin-range-'))
     writeFileSync(join(gapDir, 'note.txt'), 'A'.repeat(2048))
 
     const gapApp = hyperin()

@@ -325,10 +325,10 @@ describe('security middleware', () => {
   it('does not override existing security headers', async () => {
     const app = hyperin()
     app.use(security())
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('X-Content-Type-Options', 'nope')
       response.json({ ok: true })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.headers['x-content-type-options']).toBe('nope')
   })

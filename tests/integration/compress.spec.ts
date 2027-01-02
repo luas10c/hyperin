@@ -250,7 +250,7 @@ describe('compress middleware', () => {
     expect(response.headers['content-encoding']).toBeUndefined()
   })
 
-  it('skips compression for HEAD requests', async () => {
+  it('skips compression for HEAD requests (coverage)', async () => {
     const app = hyperin()
 
     app.use(compress({ encodings: ['gzip'], threshold: 1 }))
@@ -603,7 +603,7 @@ describe('compress middleware', () => {
     expect(response.headers['content-encoding']).toBe('gzip')
   })
 
-  it('handles array Accept-Encoding header', async () => {
+  it('handles array Accept-Encoding header (coverage)', async () => {
     const app = hyperin()
 
     app.use(compress({ encodings: ['gzip', 'br'], threshold: 1 }))
@@ -837,7 +837,7 @@ describe('compress middleware', () => {
     expect(response.status).toBe(200)
   })
 
-  it('handles array Accept-Encoding header', async () => {
+  it('handles array Accept-Encoding header (duplicate coverage)', async () => {
     const app = hyperin()
 
     app.use(compress({ encodings: ['gzip'], threshold: 32 }))
@@ -961,10 +961,10 @@ describe('compress middleware', () => {
   it('skips compression when Cache-Control has no-transform via json', async () => {
     const app = hyperin()
     app.use(compress())
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Cache-Control', 'no-transform')
       response.json({ data: 'x'.repeat(2000) })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.headers['content-encoding']).toBeUndefined()
   })
@@ -972,9 +972,9 @@ describe('compress middleware', () => {
   it('supports deflate encoding via json', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ data: 'x'.repeat(2000) })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'deflate')
     expect(res.status).toBe(200)
   })
@@ -982,9 +982,9 @@ describe('compress middleware', () => {
   it('skips compression for 304 response', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.status(304).end()
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(304)
     expect(res.headers['content-encoding']).toBeUndefined()
@@ -993,10 +993,10 @@ describe('compress middleware', () => {
   it('skips compression when Content-Encoding already set', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Encoding', 'identity')
       response.json({ data: 'x'.repeat(2000) })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.headers['content-encoding']).toBe('identity')
   })
@@ -1004,9 +1004,9 @@ describe('compress middleware', () => {
   it('skips compression when Content-Length is small', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 1024 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ small: true })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.headers['content-encoding']).toBeUndefined()
   })
@@ -1014,10 +1014,10 @@ describe('compress middleware', () => {
   it('compresses with deflate encoding', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.end('x'.repeat(2000))
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'deflate')
     expect(res.status).toBe(200)
   })
@@ -1025,9 +1025,9 @@ describe('compress middleware', () => {
   it('uses filter function to decide compression', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0, filter: () => false }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ data: 'x'.repeat(2000) })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.headers['content-encoding']).toBeUndefined()
   })
@@ -1035,11 +1035,11 @@ describe('compress middleware', () => {
   it('handles write callback with compression', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.write('x'.repeat(2000))
       response.end()
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
@@ -1047,11 +1047,11 @@ describe('compress middleware', () => {
   it('handles write with encoding argument', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.write('data'.repeat(500), 'utf8', () => {})
       response.end()
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
@@ -1059,10 +1059,10 @@ describe('compress middleware', () => {
   it('handles end with encoding argument', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.end('data'.repeat(500), 'utf8')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
@@ -1070,13 +1070,13 @@ describe('compress middleware', () => {
   it('compresses streaming response', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/stream', (({ response }: any) => {
+    app.get('/stream', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       for (let i = 0; i < 50; i++) {
         response.write('chunk '.repeat(100))
       }
       response.end()
-    }) as any)
+    })
     const res = await request(app.handler).get('/stream').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
     expect(res.headers['content-encoding']).toBe('gzip')
@@ -1085,21 +1085,21 @@ describe('compress middleware', () => {
   it('handles response.end with buffer', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'application/octet-stream')
       response.end(Buffer.alloc(2000))
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
 
-  it('skips compression for HEAD requests', async () => {
+  it('skips compression for HEAD requests (duplicate coverage)', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.end('hello world this is a test')
-    }) as any)
+    })
     const res = await request(app.handler).head('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
@@ -1107,10 +1107,10 @@ describe('compress middleware', () => {
   it('skips compression for small responses below threshold', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 1024 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.end('small')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
     expect(res.headers['content-encoding']).toBeUndefined()
@@ -1119,9 +1119,9 @@ describe('compress middleware', () => {
   it('skips compression for 304 responses', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.status(304).end()
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(304)
   })
@@ -1129,11 +1129,11 @@ describe('compress middleware', () => {
   it('skips compression when content-type already has content-encoding', async () => {
     const app = hyperin()
     app.use(compress({ threshold: 0 }))
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.setHeader('Content-Encoding', 'identity')
       response.end('pre-encoded')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test').set('Accept-Encoding', 'gzip')
     expect(res.status).toBe(200)
   })
@@ -1141,13 +1141,13 @@ describe('compress middleware', () => {
   it('handles compression stream error (lines 300-302)', async () => {
     const app = hyperin()
     app.use(compress({ encodings: ['gzip'], threshold: 1 }))
-    app.get('/error-stream', (({ response }: any) => {
+    app.get('/error-stream', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.write('a'.repeat(256))
       process.nextTick(() => {
         response.destroy(new Error('stream error'))
       })
-    }) as any)
+    })
 
     try {
       const res = await request(app.handler)

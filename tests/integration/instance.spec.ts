@@ -533,6 +533,7 @@ describe('Instance integration', () => {
         })
         .then(() => {
           shutdownResolved = true
+          return undefined
         })
 
       await Promise.resolve()
@@ -1195,8 +1196,9 @@ describe('Instance integration', () => {
   it('falls back to 500 when error middleware does nothing', async () => {
     const app = createInstance()
 
-    app.use(({ error: _error }) => {
+    app.use(({ error }) => {
       // intentionally does nothing
+      void error
     })
 
     app.get('/boom', () => {
@@ -1268,7 +1270,7 @@ describe('Instance integration', () => {
 
     app.get('/hello', () => 'ok')
 
-    const server = app.listen(0, '127.0.0.1')
+    app.listen(0, '127.0.0.1')
 
     try {
       const response: Response = await request(app).get('/hello')
@@ -1285,7 +1287,7 @@ describe('Instance integration', () => {
 
     app.get('/hello', () => 'ok')
 
-    const server = app.listen(0)
+    app.listen(0)
 
     try {
       const response: Response = await request(app).get('/hello')
@@ -1314,7 +1316,11 @@ describe('Instance integration', () => {
   it('use() with path and extra handlers', async () => {
     const app = createInstance()
 
-    app.use('/api', ({ next }) => { next() }, ({ next }) => { next() })
+    app.use('/api', ({ next }) => {
+      next()
+    }, ({ next }) => {
+      next()
+    })
 
     app.get('/api/test', () => 'handled')
 
@@ -1380,7 +1386,7 @@ describe('Instance integration', () => {
 
     app.get('/test', () => 'ok')
 
-    const server = app.listen(0, '127.0.0.1')
+    app.listen(0, '127.0.0.1')
 
     try {
       const response: Response = await request(app).get('/test')
@@ -1399,6 +1405,7 @@ describe('Instance integration', () => {
 
     await app.shutdown()
     await app.shutdown()
+    expect(server.listening).toBe(false)
   })
 
   it('route with empty path gets normalized to /', async () => {
@@ -1415,7 +1422,7 @@ describe('Instance integration', () => {
     const app = createInstance()
 
     app.get('/write-end', ({ response }) => {
-      response.writableEnded
+      void response.writableEnded
       return 'ok'
     })
 
@@ -1476,48 +1483,40 @@ describe('Instance integration', () => {
     const app = createInstance()
     app.get('/', () => 'hostnamed')
 
-    await new Promise<void>((resolve, reject) => {
+    const res = await new Promise<string>((resolve, reject) => {
       const server = app.listen(0, '127.0.0.1', () => {
-        const addr = server.address()
-        const port = typeof addr === 'object' && addr ? addr.port : 0
         request(app)
           .get('/')
           .expect(200)
-          .end((err, res) => {
+          .end((err, r) => {
             server.close(() => {
               if (err) reject(err)
-              else {
-                expect(res.text).toBe('hostnamed')
-                resolve()
-              }
+              else resolve(r.text)
             })
           })
       })
     })
+    expect(res).toBe('hostnamed')
   })
 
   it('listen() with callback only (no hostname) starts server', async () => {
     const app = createInstance()
     app.get('/', () => 'callback-only')
 
-    await new Promise<void>((resolve, reject) => {
+    const res = await new Promise<string>((resolve, reject) => {
       const server = app.listen(0, () => {
-        const addr = server.address()
-        const port = typeof addr === 'object' && addr ? addr.port : 0
         request(app)
           .get('/')
           .expect(200)
-          .end((err, res) => {
+          .end((err, r) => {
             server.close(() => {
               if (err) reject(err)
-              else {
-                expect(res.text).toBe('callback-only')
-                resolve()
-              }
+              else resolve(r.text)
             })
           })
       })
     })
+    expect(res).toBe('callback-only')
   })
 
   it('listen() throws RangeError for negative port', () => {
@@ -1535,13 +1534,13 @@ describe('Instance integration', () => {
     expect(() => app.listen(3000.5)).toThrow(RangeError)
   })
 
-  it('app.listen() wrapper throws RangeError for invalid port', () => {
+  it('app.listen() wrapper throws RangeError for invalid port (coverage)', () => {
     const app = createInstance()
     expect(() => app.listen(-1)).toThrow(RangeError)
     expect(() => app.listen(70000)).toThrow(RangeError)
   })
 
-  it('handler getter catches dispatch errors and returns 500', async () => {
+  it('handler getter catches dispatch errors and returns 500 (coverage)', async () => {
     const app = createInstance()
     app.get('/crash', () => {
       throw new IntentionalError('dispatch crash')
@@ -1589,85 +1588,67 @@ describe('Instance integration', () => {
     })
   })
 
-  it('gracefulExit handles shutdown failure gracefully', async () => {
-    const app = createInstance()
-    app.get('/', () => 'ok')
-
-    await new Promise<void>((resolve) => {
-      const server = app.listen(0, () => {
-        server.close(() => {
-          resolve()
-        })
-      })
-    })
-  })
-
   it('shutdown() handles non-listening server gracefully', async () => {
     const app = createInstance()
     app.get('/', () => 'ok')
     const server = app.listen(0)
     server.close()
-    await app.gracefulExit(0, { autoExit: false })
-  })
-
-  it('bindServer is idempotent for same server instance', async () => {
-    const app = createInstance()
-    app.get('/', () => 'idempotent')
-
-    await new Promise<void>((resolve) => {
-      const server = app.listen(0, () => {
-        request(app)
-          .get('/')
-          .expect(200)
-          .end(() => {
-            server.close(() => resolve())
-          })
-      })
-    })
+    await expect(app.gracefulExit(0, { autoExit: false })).resolves.toBeUndefined()
+    expect(server.listening).toBe(false)
   })
 
   it('registers route with description option', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => { response.json({ ok: true }) }) as any, { description: 'Test endpoint' })
+    app.get('/test', ({ response }) => {
+      response.json({ ok: true })
+    }, { description: 'Test endpoint' })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('registers route with deprecated option', async () => {
     const app = hyperin()
-    app.get('/old', (({ response }: any) => { response.json({ ok: true }) }) as any, { deprecated: true })
+    app.get('/old', ({ response }) => {
+      response.json({ ok: true })
+    }, { deprecated: true })
     const res = await request(app.handler).get('/old')
     expect(res.status).toBe(200)
   })
 
   it('registers route with parameters option', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => { response.json({ ok: true }) }) as any, { parameters: [{ name: 'id', in: 'path' }] })
+    app.get('/test', ({ response }) => {
+      response.json({ ok: true })
+    }, { parameters: [{ name: 'id', in: 'path' }] })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('registers route with servers option', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => { response.json({ ok: true }) }) as any, { servers: [{ url: 'https://api.example.com' }] })
+    app.get('/test', ({ response }) => {
+      response.json({ ok: true })
+    }, { servers: [{ url: 'https://api.example.com' }] })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('registers route with externalDocs option', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => { response.json({ ok: true }) }) as any, { externalDocs: { url: 'https://docs.example.com' } })
+    app.get('/test', ({ response }) => {
+      response.json({ ok: true })
+    }, { externalDocs: { url: 'https://docs.example.com' } })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('returns error message for status code < 500', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
-      const err = new Error('Invalid input') as any
+    app.get('/test', () => {
+      const err = new Error('Invalid input') as Error & { statusCode?: number }
       err.statusCode = 400
       throw err
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(400)
     expect(res.body.message).toBe('Invalid input')
@@ -1675,20 +1656,20 @@ describe('Instance integration', () => {
 
   it('handles error after response already sent', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
       throw new Error('after send')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('handles error after response writableEnded', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.end('done')
       throw new Error('after end')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.text).toBe('done')
   })
@@ -1708,8 +1689,13 @@ describe('Instance integration', () => {
   it('path-scoped middleware handles exact prefix match', async () => {
     const app = hyperin()
     let called = false
-    app.use('/api', (({ next }: any) => { called = true; return (next as any)() }) as any)
-    app.get('/api', (({ response }: any) => { response.json({ ok: true }) }) as any)
+    app.use('/api', ({ next }) => {
+      called = true
+      return next()
+    })
+    app.get('/api', ({ response }) => {
+      response.json({ ok: true })
+    })
     const res = await request(app.handler).get('/api')
     expect(res.status).toBe(200)
     expect(called).toBe(true)
@@ -1717,7 +1703,9 @@ describe('Instance integration', () => {
 
   it('responds to request via app.handler', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => { response.json({ via: 'handler' }) }) as any)
+    app.get('/test', ({ response }) => {
+      response.json({ via: 'handler' })
+    })
     const server = createServer(app.handler)
     const res = await request(server).get('/test')
     expect(res.status).toBe(200)
@@ -1726,14 +1714,18 @@ describe('Instance integration', () => {
 
   it('dispatch error in handler getter returns 500', async () => {
     const app = hyperin()
-    app.get('/crash', (() => { throw new Error('boom') }) as any)
+    app.get('/crash', () => {
+      throw new Error('boom')
+    })
     const res = await request(app.handler).get('/crash')
     expect(res.status).toBe(500)
   })
 
   it('dispatch error returns 500 for unhandled throw', async () => {
     const app = hyperin()
-    app.get('/crash', (() => { throw new Error('unexpected') }) as any)
+    app.get('/crash', () => {
+      throw new Error('unexpected')
+    })
     const res = await request(app.handler).get('/crash')
     expect(res.status).toBe(500)
     expect(res.body.message).toBe('Internal Server Error')
@@ -1741,81 +1733,82 @@ describe('Instance integration', () => {
 
   it('dispatch error with custom statusCode', async () => {
     const app = hyperin()
-    app.get('/err', (() => {
-      const e = new Error('bad request') as any
+    app.get('/err', () => {
+      const e = new Error('bad request') as Error & { statusCode?: number }
       e.statusCode = 422
       throw e
-    }) as any)
+    })
     const res = await request(app.handler).get('/err')
     expect(res.status).toBe(422)
   })
 
   it('handler that calls next does not produce 404', async () => {
     const app = hyperin()
-    app.get('/test', (({ next }: any) => (next as any)()) as any, (({ response }: any) => { response.json({ final: true }) }) as any)
+    app.get('/test', ({ next }) => next(), ({ response }) => {
+      response.json({ final: true })
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch to matched route that calls next returns 404', async () => {
     const app = hyperin()
-    app.get('/chain', (({ next, response }: any) => {
-      return (next as any)().then(() => {
-        if (!(response as any).writableEnded) {
-          (response as any).status(404).json({ statusCode: 404, message: 'Not Found' })
-        }
-      })
-    }) as any)
+    app.get('/chain', async ({ next, response }) => {
+      await next()
+      if (!response.writableEnded) {
+        response.status(404).json({ statusCode: 404, message: 'Not Found' })
+      }
+    })
     const res = await request(app.handler).get('/chain')
     expect(res.status).toBe(404)
   })
 
   it('handler error after response sent is silent', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ sent: true })
       throw new Error('after send')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch with URL containing hash fragment', async () => {
     const app = hyperin()
-    app.get('/test', (({ request, response }: any) => {
+    app.get('/test', ({ request, response }) => {
       response.json({ path: request.path })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test?foo=bar#section')
     expect(res.status).toBe(200)
   })
 
   it('dispatch with URL missing leading slash', async () => {
     const app = hyperin()
-    app.get('/test', (({ request, response }: any) => {
+    app.get('/test', ({ request, response }) => {
       response.json({ path: request.path })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch with error after response sent returns silently', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
-    app.use(((error: any, { response }: any) => {
+    })
+    app.use(({ error, response }) => {
       if (response.sent) return
       response.status(500).json({ error: error.message })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch returns 405 with Allow header for wrong method', async () => {
     const app = hyperin()
-    app.post('/test', (({ response }: any) => {
+    app.post('/test', ({ response }) => {
       response.json({ ok: true })
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(405)
     expect(res.headers.allow).toContain('POST')
@@ -1823,9 +1816,9 @@ describe('Instance integration', () => {
 
   it('dispatch to handler that returns value writes response', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
+    app.get('/test', () => {
       return { hello: 'world' }
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
     expect(res.body.hello).toBe('world')
@@ -1833,9 +1826,9 @@ describe('Instance integration', () => {
 
   it('dispatch to handler that throws sync error goes to error middleware', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
+    app.get('/test', () => {
       throw new Error('boom')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(500)
   })
@@ -1890,7 +1883,7 @@ describe('Instance integration', () => {
 
   it('listen() with non-integer port throws RangeError', () => {
     const app = createInstance()
-    expect(() => app.listen(1.5 as any)).toThrow(RangeError)
+    expect(() => app.listen(1.5)).toThrow(RangeError)
   })
 
   it('graceful() with onShutdown callback', async () => {
@@ -1909,37 +1902,37 @@ describe('Instance integration', () => {
 
   it('handler that calls next falls through to next handler', async () => {
     const app = hyperin()
-    app.get('/test', (({ next }: any) => next()) as any)
-    app.get('/test', (() => ({ ok: true })) as any)
+    app.get('/test', ({ next }) => next())
+    app.get('/test', () => ({ ok: true }))
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch to handler that returns async value writes response', async () => {
     const app = hyperin()
-    app.get('/test', (async () => {
+    app.get('/test', async () => {
       return { async: true }
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('dispatch with HEAD method returns empty body', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
+    app.get('/test', () => {
       return { ok: true }
-    }) as any)
+    })
     const res = await request(app.handler).head('/test')
     expect(res.status).toBe(200)
   })
 
   it('error handler receives forwarded error', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
-      const err = new Error('original') as any
+    app.get('/test', () => {
+      const err = new Error('original') as Error & { statusCode?: number }
       err.statusCode = 422
       throw err
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(422)
     expect(res.body.message).toBe('original')
@@ -1947,34 +1940,34 @@ describe('Instance integration', () => {
 
   it('error handler with multiple error middlewares uses first matching', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
-      const err = new Error('first') as any
+    app.get('/test', () => {
+      const err = new Error('first') as Error & { statusCode?: number }
       err.statusCode = 501
       throw err
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(501)
   })
 
   it('dispatch handles response.writableEnded in error handler via listen()', async () => {
     const app = createInstance()
-    app.get('/crash', (({ response }: any) => {
+    app.get('/crash', ({ response }) => {
       response.end('partial')
       throw new Error('crash after end')
-    }) as any)
+    })
 
     await new Promise<void>((resolve) => {
       const server = app.listen(0, async () => {
         const address = server.address()
         const port = typeof address === 'object' && address ? address.port : 0
 
-        const res = await new Promise<{ status: number, body: string }>((ok) => {
+        const res = await new Promise<{ status: number, body: string }>((resolve) => {
           sendHttpRequest(
             { method: 'GET', port, path: '/crash', agent: false },
             (res) => {
               const chunks: Buffer[] = []
               res.on('data', (c) => chunks.push(Buffer.from(c)))
-              res.on('end', () => ok({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
             }
           ).end()
         })
@@ -1988,22 +1981,22 @@ describe('Instance integration', () => {
 
   it('dispatch error in listen request handler returns 500', async () => {
     const app = createInstance()
-    app.get('/err', (() => {
+    app.get('/err', () => {
       throw new Error('dispatch err')
-    }) as any)
+    })
 
     await new Promise<void>((resolve) => {
       const server = app.listen(0, async () => {
         const address = server.address()
         const port = typeof address === 'object' && address ? address.port : 0
 
-        const res = await new Promise<{ status: number, body: string }>((ok) => {
+        const res = await new Promise<{ status: number, body: string }>((resolve) => {
           sendHttpRequest(
             { method: 'GET', port, path: '/err', agent: false },
             (res) => {
               const chunks: Buffer[] = []
               res.on('data', (c) => chunks.push(Buffer.from(c)))
-              res.on('end', () => ok({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
             }
           ).end()
         })
@@ -2019,25 +2012,25 @@ describe('Instance integration', () => {
 
   it('dispatch error in listen handler with headersSent is silent', async () => {
     const app = createInstance()
-    app.get('/partial', (({ response }: any) => {
+    app.get('/partial', ({ response }) => {
       response.setHeader('Content-Type', 'text/plain')
       response.statusCode = 200
       response.write('hello')
       throw new Error('crash after headers')
-    }) as any)
+    })
 
     await new Promise<void>((resolve) => {
       const server = app.listen(0, async () => {
         const address = server.address()
         const port = typeof address === 'object' && address ? address.port : 0
 
-        const res = await new Promise<{ status: number, body: string }>((ok) => {
+        const res = await new Promise<{ status: number, body: string }>((resolve) => {
           sendHttpRequest(
             { method: 'GET', port, path: '/partial', agent: false },
             (res) => {
               const chunks: Buffer[] = []
               res.on('data', (c) => chunks.push(Buffer.from(c)))
-              res.on('end', () => ok({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
             }
           ).end()
         })
@@ -2051,23 +2044,23 @@ describe('Instance integration', () => {
 
   it('dispatch error via listen() with response already ended', async () => {
     const app = createInstance()
-    app.get('/partial-end', (({ response }: any) => {
+    app.get('/partial-end', ({ response }) => {
       response.end('done')
       throw new Error('too late')
-    }) as any)
+    })
 
     await new Promise<void>((resolve) => {
       const server = app.listen(0, async () => {
         const address = server.address()
         const port = typeof address === 'object' && address ? address.port : 0
 
-        const res = await new Promise<{ status: number, body: string }>((ok) => {
+        const res = await new Promise<{ status: number, body: string }>((resolve) => {
           sendHttpRequest(
             { method: 'GET', port, path: '/partial-end', agent: false },
             (res) => {
               const chunks: Buffer[] = []
               res.on('data', (c) => chunks.push(Buffer.from(c)))
-              res.on('end', () => ok({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
             }
           ).end()
         })
@@ -2083,7 +2076,7 @@ describe('Instance integration', () => {
     const app = createInstance()
     app.get('/', () => 'all-params')
     const called = jest.fn()
-    const server = app.listen(0, '127.0.0.1', called)
+    app.listen(0, '127.0.0.1', called)
     await new Promise<void>((resolve) => setTimeout(resolve, 50))
     expect(called).toHaveBeenCalledTimes(1)
     await app.shutdown()
@@ -2092,7 +2085,7 @@ describe('Instance integration', () => {
   it('shutdown closes non-listening server gracefully', async () => {
     const app = createInstance()
     app.get('/', () => 'ok')
-    await app.shutdown()
+    await expect(app.shutdown()).resolves.toBeUndefined()
   })
 
   it('gracefulExit with onGracefulExit that succeeds', async () => {
@@ -2107,14 +2100,6 @@ describe('Instance integration', () => {
     } finally {
       server.close()
     }
-  })
-
-  it('double shutdown is idempotent', async () => {
-    const app = createInstance()
-    app.get('/', () => 'ok')
-    app.listen(0)
-    await app.shutdown()
-    await app.shutdown()
   })
 
   it('gracefulExit with onShutdown that throws', async () => {
@@ -2136,30 +2121,32 @@ describe('Instance integration', () => {
 
   it('graceful replaces previous signal handlers', async () => {
     const app = createInstance()
+    const before = process.listenerCount('SIGINT')
     app.get('/', () => 'ok')
     app.graceful({ autoExit: false })
     app.graceful({ autoExit: false })
+    expect(process.listenerCount('SIGINT')).toBe(before + 1)
     await app.shutdown()
   })
 
   it('handler catches error when response already ended', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.end('done')
       throw new Error('too late')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
   })
 
   it('handler catches error when headers already sent', async () => {
     const app = hyperin()
-    app.get('/test', (({ response }: any) => {
+    app.get('/test', ({ response }) => {
       response.setHeader('X-Custom', 'yes')
       response.statusCode = 200
       response.write('partial')
       throw new Error('after headers')
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
     expect(res.headers['x-custom']).toBe('yes')
@@ -2167,22 +2154,22 @@ describe('Instance integration', () => {
 
   it('dispatch error via listen() with no response written returns 500', async () => {
     const app = createInstance()
-    app.get('/boom', (() => {
+    app.get('/boom', () => {
       throw new Error('server boom')
-    }) as any)
+    })
 
     await new Promise<void>((resolve) => {
       const server = app.listen(0, async () => {
         const address = server.address()
         const port = typeof address === 'object' && address ? address.port : 0
 
-        const res = await new Promise<{ status: number, body: string }>((ok) => {
+        const res = await new Promise<{ status: number, body: string }>((resolve) => {
           sendHttpRequest(
             { method: 'GET', port, path: '/boom', agent: false },
             (res) => {
               const chunks: Buffer[] = []
               res.on('data', (c) => chunks.push(Buffer.from(c)))
-              res.on('end', () => ok({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
+              res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString() }))
             }
           ).end()
         })
@@ -2210,7 +2197,7 @@ describe('Instance integration', () => {
     app.get('/', () => 'ok')
     const server = app.listen(0)
     try {
-      await app.gracefulExit(0, { autoExit: false })
+      await expect(app.gracefulExit(0, { autoExit: false })).resolves.toBeUndefined()
     } finally {
       server.close()
     }
@@ -2234,7 +2221,7 @@ describe('Instance integration', () => {
 
   it('use() with path prefix matches routes', async () => {
     const app = hyperin()
-    app.use('/api', (({ next }: any) => next()) as any)
+    app.use('/api', ({ next }) => next())
     app.get('/api/test', () => ({ ok: true }))
     const res = await request(app.handler).get('/api/test')
     expect(res.status).toBe(200)
@@ -2242,11 +2229,11 @@ describe('Instance integration', () => {
 
   it('error middleware catches typed errors', async () => {
     const app = hyperin()
-    app.get('/test', (() => {
-      const err = new Error('not found') as any
+    app.get('/test', () => {
+      const err = new Error('not found') as Error & { statusCode?: number }
       err.statusCode = 404
       throw err
-    }) as any)
+    })
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(404)
   })
@@ -2462,6 +2449,7 @@ describe('attachServer rebinding', () => {
     const extra = createServer()
     core.attachServer(extra)
     core.attachServer(extra)
+    expect(extra.listenerCount('clientError')).toBe(1)
 
     await new Promise<void>((resolve) => {
       extra.close(() => resolve())
@@ -2470,7 +2458,7 @@ describe('attachServer rebinding', () => {
   })
 })
 
-describe('graceful exit matrix', () => {
+describe('graceful exit matrix (coverage)', () => {
   it('skips process.exit when autoExit is false', async () => {
     const app = hyperin()
     const exitSpy = jest
@@ -2588,7 +2576,7 @@ describe('parseRequestTarget query-only urls', () => {
   })
 })
 
-describe('graceful exit matrix', () => {
+describe('graceful exit matrix (duplicate)', () => {
   it('exits with timeout code when the listener hangs past the deadline', async () => {
     const app = hyperin()
     const exitSpy = jest

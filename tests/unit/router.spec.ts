@@ -434,9 +434,9 @@ describe('RadixRouter', () => {
 
   it('HEAD falls back to GET when no GET handler exists for param routes', async () => {
     const app = hyperin()
-    app.get('/users/:id', (({ response }: any) => {
+    app.get('/users/:id', ({ response }) => {
       response.json({ method: 'GET' })
-    }) as any)
+    })
     const res = await request(app.handler).head('/users/123')
     expect([200, 404]).toContain(res.status)
   })

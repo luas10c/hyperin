@@ -2066,11 +2066,17 @@ describe('WebSockets integration', () => {
       })
       const busyPort = (firstServer.address() as AddressInfo).port
 
-      const second = hyperin()
-      const secondIo = websockets(second, { port: busyPort })
-      cleanup.push(() => secondIo.close())
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const second = hyperin()
+        const secondIo = websockets(second, { port: busyPort })
+        cleanup.push(() => secondIo.close())
 
-      await new Promise((resolve) => setTimeout(resolve, 30))
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        expect(errorSpy).toHaveBeenCalled()
+      } finally {
+        errorSpy.mockRestore()
+      }
     })
 
     it('skips pong replies and close echoes for sockets already closing', async () => {
