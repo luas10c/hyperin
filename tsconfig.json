@@ -7,16 +7,15 @@
     "noImplicitAny": true,
     "noImplicitReturns": true,
 
-    "target": "es2022",
-    "module": "es2022",
+    "target": "es2024",
+    "module": "esnext",
     "moduleResolution": "bundler",
-
-    "esModuleInterop": true,
 
     "types": ["node"],
 
     "paths": {
       "#/*": ["./src/*"]
     }
-  }
+  },
+  "include": ["./src/**/*.ts"]
 }

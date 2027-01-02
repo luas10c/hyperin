@@ -2,9 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": "./src",
+    "declaration": true,
     "outDir": "dist",
-    "removeComments": true,
-    "declaration": true
-  },
-  "include": ["src"]
+  }
 }
