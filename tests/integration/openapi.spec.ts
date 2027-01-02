@@ -1946,9 +1946,12 @@ describe('OpenAPI integration', () => {
     app.use(json())
     app.use(
       multipart({
-        upload: {
-          maxFiles: 3,
-          maxFileSize: 1024 * 1024
+        fields: {
+          upload: {
+            kind: 'array',
+            maxCount: 3,
+            maxFileSize: 1024 * 1024
+          }
         }
       })
     )
@@ -4528,7 +4531,7 @@ describe('OpenAPI integration', () => {
       response: withHeader(stringSchema(), { 'X-Total-Count': { schema: { type: 'integer' } } }, {
         description: 'Paginated response',
         contentType: 'application/json'
-      })
+      }) as unknown as Record<string, never>
     }), (({ response }: any) => { response.json({ ok: true }) }) as any)
     const res = await request(app.handler).get('/openapi.json')
     expect(res.status).toBe(200)

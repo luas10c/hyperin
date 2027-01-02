@@ -423,8 +423,10 @@ describe('Scalar integration', () => {
         sources: [
           {
             spec: {
-              openapi: '3.1.1',
-              info: { title: '', version: '' }
+              content: {
+                openapi: '3.1.1',
+                info: { title: '', version: '' }
+              }
             }
           }
         ]

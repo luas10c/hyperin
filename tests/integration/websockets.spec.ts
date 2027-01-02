@@ -1176,7 +1176,11 @@ describe('WebSockets integration', () => {
       })
 
       await handshake
-      const echoed = await withFallback(earlyEcho, 'timeout' as const, 2000)
+      const echoed = await withFallback(
+        earlyEcho,
+        'timeout' as unknown as Buffer,
+        2000
+      )
 
       expect(echoed).toBeInstanceOf(Buffer)
       expect((echoed as Buffer).toString('utf8')).toBe('early-frame')
@@ -1597,7 +1601,7 @@ describe('WebSockets integration', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
       client.socket.write(full.subarray(5))
 
-      const echoed = await client.nextMessage(5000)
+      const echoed = await client.nextMessage()
       expect(echoed.payload.length).toBe(70_000)
       expect(echoed.payload[0]).toBe(9)
 

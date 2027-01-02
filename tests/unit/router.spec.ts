@@ -388,7 +388,7 @@ describe('RadixRouter', () => {
 
   it('matches ALL method handler', () => {
     const router = new RadixRouter()
-    router.add('ALL', '/catch-all', [{ handler: 'all-handler' }], [])
+    router.add('ALL', '/catch-all', [{ handler: 'all-handler' }] as unknown as Handler[])
     const getMatch = router.match('GET', '/catch-all')
     const postMatch = router.match('POST', '/catch-all')
     expect(getMatch).not.toBeNull()
@@ -397,7 +397,7 @@ describe('RadixRouter', () => {
 
   it('HEAD fallback uses GET handler from dynamic route', () => {
     const router = new RadixRouter()
-    router.add('GET', '/items/:id', [{ handler: 'get-item' }], [])
+    router.add('GET', '/items/:id', [{ handler: 'get-item' }] as unknown as Handler[])
     const match = router.match('HEAD', '/items/42')
     expect(match).not.toBeNull()
     expect(match?.handlers).toEqual([{ handler: 'get-item' }])
@@ -405,14 +405,14 @@ describe('RadixRouter', () => {
 
   it('returns null for HEAD when no GET route exists', () => {
     const router = new RadixRouter()
-    router.add('POST', '/create', [{ handler: 'create' }], [])
+    router.add('POST', '/create', [{ handler: 'create' }] as unknown as Handler[])
     const match = router.match('HEAD', '/create')
     expect(match).toBeNull()
   })
 
   it('traverses wildcard with remaining path', () => {
     const router = new RadixRouter()
-    router.add('GET', '/files/*', [{ handler: 'files' }], [])
+    router.add('GET', '/files/*', [{ handler: 'files' }] as unknown as Handler[])
     const match = router.match('GET', '/files/deep/nested/path')
     expect(match).not.toBeNull()
   })
@@ -429,7 +429,7 @@ describe('RadixRouter', () => {
     const router = new RadixRouter()
     const handler: Handler = () => undefined
     router.use(handler)
-    expect(router.middlewares.length).toBe(1)
+    expect(router.middlewaresList.length).toBe(1)
   })
 
   it('HEAD falls back to GET when no GET handler exists for param routes', async () => {

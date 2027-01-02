@@ -1859,7 +1859,7 @@ describe('Instance integration', () => {
 
   it('gracefulExit with custom onGracefulExit callback', async () => {
     const app = createInstance()
-    const onGracefulExit = jest.fn()
+    const onGracefulExit = jest.fn<() => void>()
     app.get('/', () => 'ok')
     app.graceful({ autoExit: false, onGracefulExit })
     const server = app.listen(0)
@@ -1895,7 +1895,7 @@ describe('Instance integration', () => {
 
   it('graceful() with onShutdown callback', async () => {
     const app = createInstance()
-    const onShutdown = jest.fn()
+    const onShutdown = jest.fn<() => void>()
     app.get('/', () => 'ok')
     app.graceful({ autoExit: false, onShutdown })
     const server = app.listen(0)
@@ -2097,7 +2097,7 @@ describe('Instance integration', () => {
 
   it('gracefulExit with onGracefulExit that succeeds', async () => {
     const app = createInstance()
-    const hook = jest.fn()
+    const hook = jest.fn<() => void>()
     app.get('/', () => 'ok')
     app.graceful({ autoExit: false, onGracefulExit: hook })
     const server = app.listen(0)
@@ -2253,7 +2253,7 @@ describe('Instance integration', () => {
 
   it('gracefulExit with onGracefulExit and autoExit false', async () => {
     const app = createInstance()
-    const hook = jest.fn()
+    const hook = jest.fn<() => void>()
     app.get('/', () => 'ok')
     app.graceful({ autoExit: false, onGracefulExit: hook })
     const server = app.listen(0)
@@ -2267,7 +2267,7 @@ describe('Instance integration', () => {
 
   it('shutdown with onShutdown callback', async () => {
     const app = createInstance()
-    const hook = jest.fn()
+    const hook = jest.fn<() => void>()
     app.get('/', () => 'ok')
     const server = app.listen(0)
     try {
@@ -2308,21 +2308,21 @@ describe('Instance integration', () => {
 
   it('handler returns number', async () => {
     const app = hyperin()
-    app.get('/num', () => 42)
+    app.get('/num', () => 42 as unknown as string)
     const res = await request(app.handler).get('/num')
     expect(res.status).toBe(200)
   })
 
   it('handler returns null', async () => {
     const app = hyperin()
-    app.get('/null', () => null)
+    app.get('/null', () => null as unknown as string)
     const res = await request(app.handler).get('/null')
     expect(res.status).toBe(200)
   })
 
   it('handler returns Buffer', async () => {
     const app = hyperin()
-    app.get('/buf', () => Buffer.from('data'))
+    app.get('/buf', () => Buffer.from('data') as unknown as string)
     const res = await request(app.handler).get('/buf')
     expect(res.status).toBe(200)
   })
@@ -2418,7 +2418,7 @@ describe('route observers unsubscribe (via core)', () => {
     offMiddleware()
 
     core.post('/after-unsub')
-    core.use(({ next }) => next())
+    core.use(({ next }: { next: () => void }) => next())
 
     expect(routeEvents).toEqual([])
     expect(middlewareEvents).toEqual([])
@@ -2456,7 +2456,7 @@ describe('attachServer rebinding', () => {
   it('binds fresh servers and short-circuits identical rebinds', async () => {
     const app = hyperin()
     const core = Reflect.get(app, Symbol.for('hyperin.core')) as {
-      attachServer: (server: http.Server) => unknown
+      attachServer: (server: ReturnType<typeof createServer>) => unknown
     }
 
     const extra = createServer()
@@ -2540,7 +2540,7 @@ describe('graceful exit matrix', () => {
 
     const server = app.listen(0)
     await new Promise<void>((resolve) => server.once('listening', resolve))
-    const port = (server.address() as AddressInfo).port
+    const port = (server.address() as { port: number }).port
 
     const pending = new Promise<number>((resolve, reject) => {
       const req = sendHttpRequest(

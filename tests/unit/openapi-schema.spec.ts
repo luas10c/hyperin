@@ -16,7 +16,7 @@ import {
 } from '#/openapi/index'
 
 // Acessa os exports internos para garantir cobertura de declaração
-import '@/openapi/openapi'
+import '#/openapi/openapi'
 
 describe('schemaToOpenAPI', () => {
   it('converts string type', () => {

@@ -401,7 +401,7 @@ describe('cookies middleware', () => {
     }) as any)
     const res = await request(app.handler).get('/test')
     expect(res.status).toBe(200)
-    const setCookie = res.headers['set-cookie'] as string[]
+    const setCookie = res.headers['set-cookie'] as unknown as string[]
     expect(setCookie.some((c: string) => c.includes('test='))).toBe(true)
   })
 

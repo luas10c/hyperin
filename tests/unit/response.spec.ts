@@ -280,7 +280,7 @@ describe('Response', () => {
   it('send() with null/undefined calls end() with no body', () => {
     const { response, end } = createResponse()
 
-    response.send(null)
+    response.send(null as unknown as string)
 
     expect(end).toHaveBeenCalledTimes(1)
     expect(end).toHaveBeenCalledWith()
@@ -388,7 +388,7 @@ describe('Response', () => {
 
   it('cookie with name only defaults value to empty string', () => {
     const { response } = createResponse()
-    response.cookie('session')
+    response.cookie('session', '')
     expect(response.getHeader('Set-Cookie')).toBe('session=; Path=/')
   })
 

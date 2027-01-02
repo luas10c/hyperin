@@ -629,7 +629,7 @@ describe('throttler middleware', () => {
 
     const response: Response = await request(app)
       .get('/test')
-      .set('x-api-key', ['key1', 'key2'])
+      .set('x-api-key', ['key1', 'key2'] as unknown as string)
 
     expect(response.status).toBe(200)
   })

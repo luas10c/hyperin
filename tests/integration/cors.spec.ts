@@ -127,7 +127,10 @@ describe('CORS middleware', () => {
     const app = hyperin()
     app.use(
       cors({
-        origin: ['https://exact.test', /^https:\/\/.*\.example\.com$/]
+        origin: [
+          'https://exact.test',
+          /^https:\/\/.*\.example\.com$/ as unknown as string
+        ]
       })
     )
     app.get('/resource', ({ response }) => {

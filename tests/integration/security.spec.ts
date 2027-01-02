@@ -220,7 +220,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips CSP when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('Content-Security-Policy', 'custom-csp')
       next()
     })
@@ -235,7 +235,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips X-Frame-Options when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('X-Frame-Options', 'DENY')
       next()
     })
@@ -250,7 +250,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips Cross-Origin-Opener-Policy when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
       next()
     })
@@ -265,7 +265,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips Referrer-Policy when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('Referrer-Policy', 'no-referrer-when-downgrade')
       next()
     })
@@ -280,7 +280,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips X-Content-Type-Options when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('X-Content-Type-Options', 'custom')
       next()
     })
@@ -295,7 +295,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips X-DNS-Prefetch-Control when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('X-DNS-Prefetch-Control', 'on')
       next()
     })
@@ -310,7 +310,7 @@ describe('security middleware', () => {
   it('setHeaderIfAbsent skips Cross-Origin-Resource-Policy when already set by upstream middleware', async () => {
     const app = hyperin()
 
-    app.use(({ response }, next) => {
+    app.use(({ response, next }) => {
       response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
       next()
     })

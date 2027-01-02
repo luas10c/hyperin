@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals'
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals'
 import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -816,7 +816,9 @@ describe('serve-static coverage gaps', () => {
   it('answers ENOTDIR when requesting children of a file', async () => {
     const gapApp = hyperin()
     gapApp.use(serveStatic(gapDir))
-    gapApp.get('/*', ({ response }) => response.status(404).text('nope'))
+    gapApp.get('/*', ({ response }) => {
+      response.status(404).text('nope')
+    })
 
     const res = await request(gapApp).get('/note.txt/deep.txt')
     expect([res.status, res.text]).toEqual([404, 'nope'])

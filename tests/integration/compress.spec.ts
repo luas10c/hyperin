@@ -742,7 +742,7 @@ describe('compress middleware', () => {
     app.use(compress({ encodings: ['gzip'], threshold: 1 }))
     app.get('/image', async ({ response }) => {
       response.setHeader('Content-Type', 'image/png')
-      return Buffer.from('not-compressed')
+      response.send(Buffer.from('not-compressed'))
     })
 
     const response = await request(app)
@@ -759,7 +759,7 @@ describe('compress middleware', () => {
     app.use(compress({ encodings: ['gzip'], threshold: 1 }))
     app.get('/image', async ({ response }) => {
       response.setHeader('Content-Type', 'image/png')
-      return Buffer.from('not-compressed')
+      response.send(Buffer.from('not-compressed'))
     })
 
     const response = await request(app)
@@ -845,7 +845,7 @@ describe('compress middleware', () => {
 
     const response = await request(app)
       .get('/multi-accept')
-      .set('Accept-Encoding', ['gzip', 'deflate'])
+      .set('Accept-Encoding', ['gzip', 'deflate'] as unknown as string)
 
     expect(response.status).toBe(200)
     expect(response.headers['content-encoding']).toBe('gzip')

@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@jest/globals'
 import { appendVary } from '#/utils/vary'
 
 describe('appendVary', () => {

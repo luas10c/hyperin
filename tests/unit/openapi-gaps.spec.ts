@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 
 import { schemaToOpenAPI } from '#/openapi/index'
-import type { OpenAPIRegistryState } from '#/openapi/openapi'
 
 // Importa o módulo para garantir execução das declarações @internal
 import '#/openapi/openapi'
@@ -13,11 +12,8 @@ describe('schemaToOpenAPI string references', () => {
   })
 
   it('returns $ref when components option is enabled', () => {
-    const registry: OpenAPIRegistryState = {
-      options: { components: true },
-      modelRegistry: new Map([['User', { type: 'object' }]]),
-      routeRegistry: new Map(),
-      context: { options: { components: true } }
+    const registry = {
+      modelRegistry: new Map([['User', { type: 'object' }]])
     }
     const result = schemaToOpenAPI('User', 'input', {
       modelRegistry: registry.modelRegistry,

@@ -1631,7 +1631,7 @@ describe('multipart parser edge branches', () => {
     app.post('/upload', multipart(options), ({ request, response }) => {
       response.json({
         files: request.files ?? {},
-        fields: request.fields ?? {}
+        fields: (request as unknown as Record<string, unknown>).fields ?? {}
       })
     })
     return app
@@ -1763,7 +1763,7 @@ describe('multipart resolver and limit branches', () => {
     app.post('/up-gap', multipart(options), ({ request, response }) => {
       response.json({
         files: request.files ?? {},
-        fields: request.fields ?? {}
+        fields: (request as unknown as Record<string, unknown>).fields ?? {}
       })
     })
     app.use(({ error, response }) => {

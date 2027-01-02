@@ -31,7 +31,9 @@ describe('openapi plugin integration', () => {
       summary: 'Create item',
       description: 'Creates a new item',
       responses: { 201: { description: 'Created' } }
-    }), ({ response }) => response.status(201).json({ id: 1 }))
+    }), ({ response }) => {
+      response.status(201).json({ id: 1 })
+    })
 
     const res = await request(app)
       .post('/create-item')

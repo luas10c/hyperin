@@ -352,7 +352,7 @@ describe('timeout middleware', () => {
 describe('timeout middleware normal flow', () => {
   it('does not interfere when route finishes before the deadline', async () => {
     const app = hyperin()
-    app.use(timeout({ ms: 1000 }))
+    app.use(timeout({ delay: 1000 }))
     app.get('/within-deadline', () => 'finished')
 
     const res = await request(app).get('/within-deadline')
