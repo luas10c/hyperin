@@ -5852,4 +5852,61 @@ describe('OpenAPI integration', () => {
     const resp = res.body.paths['/test']?.get?.responses?.['200']
     expect(resp?.headers?.['X-Request-Id']).toBeDefined()
   })
+
+  it('preserves format and metadata from standard jsonSchema (e.g. Zod v4 .meta({ format: "password" }))', async () => {
+    const app = hyperin()
+    openapi(app)
+    app.use(json())
+
+    app.post('/login', () => ({ ok: true }), {
+      body: {
+        '~standard': {
+          version: 1,
+          vendor: 'zod',
+          validate: (value: unknown) => ({ value }),
+          jsonSchema: {
+            input: () => ({
+              type: 'object',
+              properties: {
+                email: {
+                  type: 'string',
+                  format: 'email',
+                  description: 'User email'
+                },
+                password: {
+                  type: 'string',
+                  format: 'password',
+                  title: 'Password',
+                  description: 'User password',
+                  examples: ['s3cr3t'],
+                  'x-sensitive': true
+                }
+              },
+              required: ['email', 'password']
+            })
+          }
+        }
+      }
+    })
+
+    const res = await request(app.handler).get('/openapi.json')
+    expect(res.status).toBe(200)
+    const props
+      = res.body.paths['/login']?.post?.requestBody?.content?.[
+        'application/json'
+      ]?.schema?.properties
+    expect(props?.email).toEqual({
+      type: 'string',
+      format: 'email',
+      description: 'User email'
+    })
+    expect(props?.password).toEqual({
+      type: 'string',
+      format: 'password',
+      title: 'Password',
+      description: 'User password',
+      examples: ['s3cr3t'],
+      'x-sensitive': true
+    })
+  })
 })
